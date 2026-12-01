@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TrainQuest" />
+  <title>TrainQuest - 通学スキマ時間AI学習</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js (PDFテキスト抽出用) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app-container {
+      max-width: 440px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      background-color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.06);
+    }
+    /* スクロールバー非表示（スッキリ見せる） */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="text-slate-800 select-none">
+
+<div class="app-container relative">
+  <!-- ヘッダー -->
+  <header class="bg-indigo-600 text-white px-4 pt-5 pb-4 flex items-center justify-between sticky top-0 z-20 shadow-sm">
+    <div class="flex items-center gap-2" onclick="switchView('home')">
+      <span class="text-xl">🚃</span>
+      <div>
+        <h1 class="font-bold text-lg leading-tight tracking-tight">TrainQuest</h1>
+        <p class="text-[11px] text-indigo-200">通学20分を「単位と達成感」に</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <div id="streakBadge" class="bg-indigo-700/80 px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1">
+        🔥 <span id="streakCount">0</span>日連続
+      </div>
+      <button onclick="openSettings()" class="p-2 rounded-full hover:bg-indigo-500 active:scale-95 transition" aria-label="設定">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- APIキー未設定アラート -->
+  <div id="apiKeyBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-center justify-between text-xs text-amber-800">
+    <span>⚠️ Gemini APIキーが未設定です</span>
+    <button onclick="openSettings()" class="bg-amber-600 text-white px-2.5 py-1 rounded font-bold">設定する</button>
+  </div>
+
+  <!-- メインコンテンツエリア -->
+  <main class="flex-1 overflow-y-auto no-scrollbar pb-28">
+
+    <!-- ==================== 1. ホーム画面 ==================== -->
+    <section id="view-home" class="p-4 space-y-5">
+      <!-- 路線・空き時間カード -->
+      <div class="bg-gradient-to-br from-slate-800 to-slate-900 text-white rounded-2xl p-4 shadow-md">
+        <div class="flex justify-between items-center text-xs text-slate-300 mb-2">
+          <span id="routeDisplay">自宅最寄り駅 ➔ 大学最寄り駅</span>
+          <button onclick="openSettings()" class="underline text-indigo-300">駅を変更</button>
+        </div>
+
+        <div class="flex items-end justify-between my-2">
+          <div>
+            <p class="text-xs text-slate-400">今の乗車・学習可能時間</p>
+            <div class="flex items-baseline gap-1">
+              <span id="availableMinutesDisplay" class="text-4xl font-extrabold text-emerald-400">20</span>
+              <span class="text-sm font-bold text-slate-200">分</span>
+              <span id="recommendedCountDisplay" class="ml-2 text-xs bg-slate-700 px-2 py-0.5 rounded text-slate-200">目安: 6問</span>
+            </div>
+          </div>
+          <div class="text-right text-[11px] text-slate-400">
+            <p>徒歩調整: -<span id="walkAdjustDisplay">5</span>分</p>
+            <p>遅延加算: +<span id="delayDisplay">0</span>分</p>
+          </div>
+        </div>
+
+        <!-- 遅延状況ワンタップ選択 -->
+        <div class="mt-3 pt-3 border-t border-slate-700">
+          <p class="text-[11px] text-slate-300 mb-1.5">現在の運行・遅延状況（タップで時間調整）</p>
+          <div class="grid grid-cols-4 gap-1.5 text-xs font-bold">
+            <button onclick="setDelay(0)" id="delay-btn-0" class="delay-btn py-1.5 rounded-lg bg-emerald-500 text-slate-950">平常運転</button>
+            <button onclick="setDelay(5)" id="delay-btn-5" class="delay-btn py-1.5 rounded-lg bg-slate-700 text-slate-200">+5分遅延</button>
+            <button onclick="setDelay(10)" id="delay-btn-10" class="delay-btn py-1.5 rounded-lg bg-slate-700 text-slate-200">+10分遅延</button>
+            <button onclick="setDelay(15)" id="delay-btn-15" class="delay-btn py-1.5 rounded-lg bg-slate-700 text-slate-200">+15分遅延</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 途中再開バナー（未完了のクイズがある場合） -->
+      <div id="resumeBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-bold text-indigo-800">前回のクエストが途中です</p>
+          <p class="text-[11px] text-indigo-600">オフラインでも続きから解答できます</p>
+        </div>
+        <button onclick="resumeQuiz()" class="bg-indigo-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow active:scale-95">続きを解く</button>
+      </div>
+
+      <!-- 今日の疲労度・コンディション -->
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-2">1. 今の疲労度・気分（難易度と文章量を自動調整）</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="setFatigue('low')" id="fatigue-low" class="fatigue-btn border-2 border-slate-200 rounded-xl p-2.5 text-center transition">
+            <div class="text-xl mb-0.5">🔥</div>
+            <div class="text-xs font-bold">元気・集中</div>
+            <div class="text-[10px] text-slate-400">応用・標準レベル</div>
+          </button>
+          <button onclick="setFatigue('medium')" id="fatigue-medium" class="fatigue-btn border-2 border-indigo-600 bg-indigo-50 rounded-xl p-2.5 text-center transition">
+            <div class="text-xl mb-0.5">🙂</div>
+            <div class="text-xs font-bold text-indigo-900">ふつう</div>
+            <div class="text-[10px] text-indigo-600">バランス重視</div>
+          </button>
+          <button onclick="setFatigue('high')" id="fatigue-high" class="fatigue-btn border-2 border-slate-200 rounded-xl p-2.5 text-center transition">
+            <div class="text-xl mb-0.5">🥱</div>
+            <div class="text-xs font-bold">かなり疲労</div>
+            <div class="text-[10px] text-slate-400">基礎・サクッと短文</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 学習資料（PDF / テキスト） -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-xs font-bold text-slate-600">2. 授業資料・レジュメを読み込む</label>
+          <button onclick="loadSampleMaterial()" class="text-[11px] text-indigo-600 font-bold underline">サンプル資料を入れる</button>
+        </div>
+
+        <!-- PDFアップロードボタン -->
+        <label class="flex items-center justify-center gap-2 w-full py-3 px-4 border-2 border-dashed border-indigo-300 bg-indigo-50/50 hover:bg-indigo-50 rounded-xl cursor-pointer transition mb-2.5">
+          <span class="text-lg">📄</span>
+          <span id="pdfStatusText" class="text-xs font-bold text-indigo-700">PDFレジュメを選択して自動読み込み</span>
+          <input type="file" id="pdfInput" accept="application/pdf" class="hidden" onchange="handlePdfUpload(event)" />
+        </label>
+
+        <!-- 抽出テキスト確認・直接入力エリア -->
+        <div class="relative">
+          <textarea id="materialText" rows="5" maxlength="10000" oninput="updateCharCount()" placeholder="PDFを選択するとここにテキストが自動抽出されます。講義ノートのコピペや資格の覚えたい内容の直接入力もOKです（最大10,000文字）。" class="w-full text-xs p-3 border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 select-text"></textarea>
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1 px-1">
+            <span>※資料は私的利用のみに使用され外部公開されません</span>
+            <span><span id="charCount">0</span> / 10,000字</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 過去のAI学習チューニング状況 -->
+      <div id="feedbackStatusBox" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600">
+        <p class="font-bold text-slate-700 mb-0.5">🤖 AIパーソナライズ学習状態</p>
+        <p id="feedbackSummaryText">まだアンケート履歴がありません。初回プレイ後にあなた専用に最適化されます。</p>
+      </div>
+
+      <!-- クエスト開始ボタン（親指で押しやすい下部配置） -->
+      <div class="pt-1">
+        <button id="generateBtn" onclick="startQuest()" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold py-4 rounded-2xl shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2 text-base">
+          <span>🚀 クエスト開始（4択問題を生成）</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 2. ローディング画面 ==================== -->
+    <section id="view-loading" class="hidden p-8 flex flex-col items-center justify-center text-center min-h-[65dvh]">
+      <div class="w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-6"></div>
+      <h2 class="text-lg font-bold text-slate-800 mb-2">AIが最適な問題を設計中...</h2>
+      <p id="loadingSubText" class="text-xs text-slate-500 leading-relaxed max-w-xs">
+        残り乗車時間と今日の疲労度から、<br>降車駅に着く瞬間に解き終わる問題数を計算しています。
+      </p>
+    </section>
+
+    <!-- ==================== 3. クイズ解答画面（片手操作特化） ==================== -->
+    <section id="view-quiz" class="hidden p-4 flex flex-col justify-between min-h-[78dvh]">
+      <div>
+        <!-- 進捗バー -->
+        <div class="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
+          <span>問題 <span id="qCurrentNum" class="text-indigo-600 text-base">1</span> / <span id="qTotalNum">6</span></span>
+          <span id="quizTimerBadge" class="bg-slate-100 px-2.5 py-0.5 rounded-full text-slate-600">残り目安: 20分</span>
+        </div>
+        <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden mb-5">
+          <div id="quizProgressBar" class="bg-indigo-600 h-full transition-all duration-300" style="width: 16%"></div>
+        </div>
+
+        <!-- 問題文カード -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-4">
+          <p id="questionText" class="text-sm font-bold text-slate-800 leading-relaxed select-text">問題文がここに表示されます</p>
+        </div>
+
+        <!-- 解説ボックス（回答後に表示） -->
+        <div id="explanationBox" class="hidden rounded-2xl p-4 mb-4 border text-xs leading-relaxed">
+          <p id="resultJudgeText" class="font-extrabold text-sm mb-1"></p>
+          <p id="explanationText" class="text-slate-700 select-text"></p>
+        </div>
+      </div>
+
+      <!-- 下部：親指で押しやすい4択ボタン＆次へボタン -->
+      <div class="space-y-2.5 mt-4">
+        <div id="optionsContainer" class="space-y-2">
+          <!-- JSで4択ボタンを生成 -->
+        </div>
+        <button id="nextQuestionBtn" onclick="nextQuestion()" class="hidden w-full bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-md active:scale-[0.98] transition text-sm mt-2">
+          次の問題へ ➔
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 結果・講評＆アンケート画面 ==================== -->
+    <section id="view-result" class="hidden p-4 space-y-5">
+      <!-- 達成感カード -->
+      <div class="bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-2xl p-5 text-center shadow-lg">
+        <div class="text-4xl mb-2">🎉</div>
+        <h2 class="text-xl font-extrabold mb-1">スキマ時間クエスト達成！</h2>
+        <p class="text-xs text-indigo-100 mb-4">SNSに時間を溶かさず、自分の知識に変えました！</p>
+        <div class="bg-white/15 backdrop-blur rounded-xl p-3 flex justify-around">
+          <div>
+            <p class="text-[11px] text-indigo-200">正答数</p>
+            <p class="text-2xl font-extrabold"><span id="scoreDisplay">0</span> <span class="text-sm font-normal">/ <span id="totalScoreDisplay">0</span>問</span></p>
+          </div>
+          <div class="border-l border-white/20"></div>
+          <div>
+            <p class="text-[11px] text-indigo-200">有効活用時間</p>
+            <p class="text-2xl font-extrabold"><span id="usedMinutesDisplay">20</span> <span class="text-sm font-normal">分</span></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- AIからの総評 -->
+      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+        <p class="text-xs font-bold text-emerald-800 mb-1">🤖 AI講師からの講評</p>
+        <p id="aiOverallComment" class="text-xs text-emerald-950 leading-relaxed"></p>
+      </div>
+
+      <!-- 次回改善フィードバックアンケート -->
+      <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="text-xs font-extrabold text-slate-800">📝 次回の問題精度を高めるワンタップ評価</h3>
+          <p class="text-[11px] text-slate-500">回答すると次回の問題数や難易度が自動調整されます</p>
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold text-slate-600 mb-1">1. 問題量は乗車時間に合っていましたか？</p>
+          <div class="grid grid-cols-3 gap-1.5 text-xs">
+            <button onclick="selectSurvey('volume', '少なかった', this)" class="survey-volume py-2 rounded-lg border border-slate-300 font-medium">少なかった</button>
+            <button onclick="selectSurvey('volume', 'ちょうどいい', this)" class="survey-volume py-2 rounded-lg border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold">ちょうどいい</button>
+            <button onclick="selectSurvey('volume', '多すぎた', this)" class="survey-volume py-2 rounded-lg border border-slate-300 font-medium">多すぎた</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold text-slate-600 mb-1">2. 難易度は今の疲労度に合っていましたか？</p>
+          <div class="grid grid-cols-3 gap-1.5 text-xs">
+            <button onclick="selectSurvey('difficulty', '簡単すぎた', this)" class="survey-difficulty py-2 rounded-lg border border-slate-300 font-medium">簡単すぎた</button>
+            <button onclick="selectSurvey('difficulty', 'ちょうどいい', this)" class="survey-difficulty py-2 rounded-lg border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold">ちょうどいい</button>
+            <button onclick="selectSurvey('difficulty', '難しすぎた', this)" class="survey-difficulty py-2 rounded-lg border border-slate-300 font-medium">難しすぎた</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold text-slate-600 mb-1">3. 資料の内容に適した正確な問題でしたか？</p>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <button onclick="selectSurvey('accuracy', '正確で適していた', this)" class="survey-accuracy py-2 rounded-lg border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold">正確で適していた</button>
+            <button onclick="selectSurvey('accuracy', '少しズレ・不備あり', this)" class="survey-accuracy py-2 rounded-lg border border-slate-300 font-medium">少しズレ・不備あり</button>
+          </div>
+        </div>
+
+        <button onclick="saveSurveyAndReturn()" class="w-full bg-indigo-600 text-white font-bold py-3.5 rounded-xl shadow active:scale-[0.98] transition text-sm">
+          評価を保存してホームへ戻る
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 画面下端：収益モデル検証用バナー広告枠（固定） -->
+  <footer class="fixed bottom-0 left-0 right-0 max-w-[440px] mx-auto bg-slate-100 border-t border-slate-300 px-3 py-2 z-20 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="bg-slate-400 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">AD</span>
+      <p class="text-[11px] text-slate-600 font-medium truncate">大学生向け資格講座・参考書バナー枠（AI原価相殺用）</p>
+    </div>
+    <span class="text-[10px] text-indigo-600 font-bold shrink-0">非表示にする(¥480)</span>
+  </footer>
+
+  <!-- ==================== 設定モーダル ==================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-[440px] rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[90dvh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h2 class="font-extrabold text-base text-slate-800">⚙️ 駅・APIキー設定</h2>
+        <button onclick="closeSettings()" class="text-slate-400 hover:text-slate-600 text-xl font-bold px-2">✕</button>
+      </div>
+
+      <!-- Gemini APIキー設定 -->
+      <div class="bg-indigo-50 p-3.5 rounded-xl space-y-2">
+        <label class="block text-xs font-bold text-indigo-950">Google Gemini APIキー（iPhone内のみに保存）</label>
+        <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full text-xs p-2.5 border border-indigo-200 rounded-lg bg-white select-text" />
+        <p class="text-[10px] text-indigo-700 leading-relaxed">
+          ※入力したキーはあなたの端末（localStorage）にのみ保存され、GitHub等の外部サーバーには一切送信されません。
+        </p>
+      </div>
+
+      <!-- 駅・通学時間設定 -->
+      <div class="space-y-3">
+        <p class="text-xs font-bold text-slate-700">通学ルート・時間の登録</p>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">自宅の最寄り駅</label>
+            <input type="text" id="homeStationInput" placeholder="例：大宮駅" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg select-text" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">大学の最寄り駅</label>
+            <input type="text" id="univStationInput" placeholder="例：池袋駅" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg select-text" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">通常の電車乗車時間（分）</label>
+            <input type="number" id="trainMinutesInput" min="5" max="180" value="25" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg select-text" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">駅までの徒歩・乗換調整（分）</label>
+            <input type="number" id="walkMinutesInput" min="0" max="60" value="5" class="w-full text-xs p-2.5 border border-slate-300 rounded-lg select-text" />
+          </div>
+        </div>
+      </div>
+
+      <button onclick="saveSettings()" class="w-full bg-indigo-600 text-white font-bold py-3.5 rounded-xl shadow active:scale-[0.98] transition text-sm">
+        設定を保存する
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // PDF.js ワーカー設定
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  // アプリ状態管理
+  let state = {
+    apiKey: '',
+    homeStation: '自宅最寄り駅',
+    univStation: '大学最寄り駅',
+    trainMinutes: 25,
+    walkMinutes: 5,
+    delayMinutes: 0,
+    fatigue: 'medium',
+    streak: 0,
+    lastCompletedDate: '',
+    feedbackHistory: [], // { volume, difficulty, accuracy }
+    currentQuiz: null,   // { questions: [], currentIndex: 0, score: 0, availableMinutes: 20 }
+    surveyDraft: {
+      volume: 'ちょうどいい',
+      difficulty: 'ちょうどいい',
+      accuracy: '正確で適していた'
+    }
+  };
+
+  // 初期化処理
+  window.addEventListener('DOMContentLoaded', () => {
+    loadState();
+    updateUI();
+    checkSavedQuiz();
+  });
+
+  function loadState() {
+    const saved = localStorage.getItem('trainquest_state_v1');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      state = { ...state, ...parsed };
+    }
+  }
+
+  function saveState() {
+    localStorage.setItem('trainquest_state_v1', JSON.stringify(state));
+  }
+
+  function updateUI() {
+    // APIキーバナー
+    const banner = document.getElementById('apiKeyBanner');
+    if (!state.apiKey) {
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+
+    // ストリーク
+    document.getElementById('streakCount').textContent = state.streak;
+
+    // 路線と時間計算
+    document.getElementById('routeDisplay').textContent = `${state.homeStation} ➔ ${state.univStation}`;
+    const available = Math.max(5, Number(state.trainMinutes) + Number(state.delayMinutes) - Number(state.walkMinutes));
+    document.getElementById('availableMinutesDisplay').textContent = available;
+    document.getElementById('walkAdjustDisplay').textContent = state.walkMinutes;
+    document.getElementById('delayDisplay').textContent = state.delayMinutes;
+
+    // 推奨問題数（約3分に1問、疲労度で微調整）
+    let baseCount = Math.max(3, Math.min(12, Math.round(available / 3.2)));
+    if (state.fatigue === 'high') baseCount = Math.max(3, baseCount - 1);
+    if (state.fatigue === 'low') baseCount = Math.min(12, baseCount + 1);
+    document.getElementById('recommendedCountDisplay').textContent = `目安: ${baseCount}問`;
+
+    // 遅延ボタンの見た目更新
+    [0, 5, 10, 15].forEach(d => {
+      const btn = document.getElementById(`delay-btn-${d}`);
+      if (state.delayMinutes === d) {
+        btn.className = 'delay-btn py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold';
+      } else {
+        btn.className = 'delay-btn py-1.5 rounded-lg bg-slate-700 text-slate-200';
+      }
+    });
+
+    // 疲労度ボタンの見た目更新
+    ['low', 'medium', 'high'].forEach(f => {
+      const btn = document.getElementById(`fatigue-${f}`);
+      if (state.fatigue === f) {
+        btn.className = 'fatigue-btn border-2 border-indigo-600 bg-indigo-50 rounded-xl p-2.5 text-center transition';
+      } else {
+        btn.className = 'fatigue-btn border-2 border-slate-200 rounded-xl p-2.5 text-center transition';
+      }
+    });
+
+    // フィードバック履歴表示
+    const fbText = document.getElementById('feedbackSummaryText');
+    if (state.feedbackHistory.length > 0) {
+      const latest = state.feedbackHistory[state.feedbackHistory.length - 1];
+      fbText.textContent = `直近の評価（量:${latest.volume} / 難易度:${latest.difficulty} / 精度:${latest.accuracy}）を反映して次回の問題を最適化します。`;
+    }
+  }
+
+  // 遅延・疲労度選択
+  function setDelay(mins) {
+    state.delayMinutes = mins;
+    saveState();
+    updateUI();
+  }
+
+  function setFatigue(level) {
+    state.fatigue = level;
+    saveState();
+    updateUI();
+  }
+
+  // 文字数カウント
+  function updateCharCount() {
+    const len = document.getElementById('materialText').value.length;
+    document.getElementById('charCount').textContent = len.toLocaleString();
+  }
+
+  // サンプル資料入力
+  function loadSampleMaterial() {
+    const sample = `【心理学概論 第4回：記憶のメカニズムと忘却曲線】
+人間の記憶は大きく「感覚記憶」「短期記憶（ワーキングメモリ）」「長期記憶」の3段階に分類される。
+1. 感覚記憶：五感を通じて入ってきた情報が1〜2秒だけ保持される記憶。注意を向けられた情報だけが短期記憶へ送られる。
+2. 短期記憶：数十秒間だけ保持される記憶で、同時に保持できる容量（マジカルナンバー）はかつて「7±2」とされていたが、近年の研究（Cowan, 2001）では「4±1（約4チャンク）」とされている。情報を意味のあるまとまりにグループ化することを「チャンキング」と呼ぶ。
+3. 長期記憶：半永久的に保持される記憶。意識的に思い出せる「陳述記憶（エピソード記憶・意味記憶）」と、体で覚える「非陳述記憶（手続き記憶・プライミング）」に分かれる。
+また、ドイツの心理学者エビングハウスは、無意味音節を用いた実験により「忘却曲線」を提唱した。学習直後から急激に忘却が進み、20分後には約42%、1時間後には約56%、1日後には約74%を忘却する。これを防ぐには、間隔を空けて復習する「分散学習」や、ただ読み返すのではなく思い出す練習をする「検索練習（テスト効果）」が極めて有効である。`;
+    document.getElementById('materialText').value = sample;
+    document.getElementById('pdfStatusText').textContent = 'サンプル資料（心理学概論）を読み込みました';
+    updateCharCount();
+  }
+
+  // PDF読み込み＆テキスト抽出処理（PDF.js）
+  async function handlePdfUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const statusEl = document.getElementById('pdfStatusText');
+    statusEl.textContent = '⏳ PDFから文字を抽出中...';
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let extractedText = '';
+
+      const maxPages = Math.min(pdf.numPages, 20); // 最大20ページまで読み込み
+      for (let i = 1; i <= maxPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        const pageText = content.items.map(item => item.str).join(' ');
+        extractedText += `[p.${i}] ${pageText}\n`;
+        if (extractedText.length >= 10000) break;
+      }
+
+      extractedText = extractedText.slice(0, 10000);
+      if (extractedText.trim().length < 20) {
+        alert('PDFからテキストを抽出できませんでした（スキャン画像のみのPDFの可能性があります）。テキストを直接貼り付けてください。');
+        statusEl.textContent = '📄 PDFレジュメを選択して自動読み込み';
+        return;
+      }
+
+      document.getElementById('materialText').value = extractedText;
+      statusEl.textContent = `✅ ${file.name}（${maxPages}ページ分）を読み込み完了`;
+      updateCharCount();
+    } catch (err) {
+      console.error(err);
+      alert('PDFの読み込み中にエラーが発生しました。');
+      statusEl.textContent = '📄 PDFレジュメを選択して自動読み込み';
+    }
+  }
+
+  // 設定モーダル開閉・保存
+  function openSettings() {
+    document.getElementById('apiKeyInput').value = state.apiKey;
+    document.getElementById('homeStationInput').value = state.homeStation;
+    document.getElementById('univStationInput').value = state.univStation;
+    document.getElementById('trainMinutesInput').value = state.trainMinutes;
+    document.getElementById('walkMinutesInput').value = state.walkMinutes;
+    document.getElementById('settingsModal').classList.remove('hidden');
+  }
+
+  function closeSettings() {
+    document.getElementById('settingsModal').classList.add('hidden');
+  }
+
+  function saveSettings() {
+    state.apiKey = document.getElementById('apiKeyInput').value.trim();
+    state.homeStation = document.getElementById('homeStationInput').value.trim() || '自宅最寄り駅';
+    state.univStation = document.getElementById('univStationInput').value.trim() || '大学最寄り駅';
+    state.trainMinutes = Math.max(5, Number(document.getElementById('trainMinutesInput').value) || 25);
+    state.walkMinutes = Math.max(0, Number(document.getElementById('walkMinutesInput').value) || 5);
+    saveState();
+    updateUI();
+    closeSettings();
+  }
+
+  // 画面切り替え
+  function switchView(viewName) {
+    ['home', 'loading', 'quiz', 'result'].forEach(v => {
+      document.getElementById(`view-${v}`).classList.add('hidden');
+    });
+    document.getElementById(`view-${viewName}`).classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+
+  // 未完了クイズの確認
+  function checkSavedQuiz() {
+    if (state.currentQuiz && state.currentQuiz.questions && state.currentQuiz.questions.length > 0) {
+      document.getElementById('resumeBanner').classList.remove('hidden');
+    } else {
+      document.getElementById('resumeBanner').classList.add('hidden');
+    }
+  }
+
+  function resumeQuiz() {
+    if (!state.currentQuiz) return;
+    switchView('quiz');
+    renderCurrentQuestion();
+  }
+
+  // ==================== Gemini API呼び出し＆問題生成 ====================
+  async function startQuest() {
+    if (!state.apiKey) {
+      alert('右上の歯車アイコンから「Google Gemini APIキー」を設定してください。');
+      openSettings();
+      return;
+    }
+
+    const material = document.getElementById('materialText').value.trim();
+    if (material.length < 30) {
+      alert('授業資料のPDFを読み込むか、テキストを30文字以上入力してください（右上の「サンプル資料を入れる」でも試せます）。');
+      return;
+    }
+
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+    switchView('loading');
+
+    const availableMinutes = Math.max(5, Number(state.trainMinutes) + Number(state.delayMinutes) - Number(state.walkMinutes));
+    let questionCount = Math.max(3, Math.min(12, Math.round(availableMinutes / 3.2)));
+    if (state.fatigue === 'high') questionCount = Math.max(3, questionCount - 1);
+    if (state.fatigue === 'low') questionCount = Math.min(12, questionCount + 1);
+
+    const fatigueDesc = {
+      low: '元気で集中力が高い（少し思考力を問う応用問題やひねりのある選択肢も混ぜる）',
+      medium: '普通のコンディション（基礎理解と重要な概念をバランスよく問う標準レベル）',
+      high: 'かなり疲れている（電車内で直感的に読める短めの問題文で、基礎用語を確認する優しめレベル）'
+    }[state.fatigue];
+
+    // 過去アンケート履歴からの指示生成
+    let feedbackInstruction = '初回利用のため標準的なバランスで作成してください。';
+    if (state.feedbackHistory.length > 0) {
+      const recent = state.feedbackHistory.slice(-3);
+      feedbackInstruction = '過去のユーザー評価履歴: ' + recent.map((f, idx) =>
+        `[${idx + 1}回前: 量=${f.volume}, 難易度=${f.difficulty}, 精度=${f.accuracy}]`
+      ).join(' / ') + '。この評価を踏まえ、「多すぎた」なら少しテンポよく解ける問題に、「難しすぎた/簡単すぎた」なら難易度を調整してください。';
+    }
+
+    const prompt = `
+あなたは大学生の通学スキマ時間学習を支援するプロのAI講師です。
+以下の条件と「授業資料テキスト」のみを根拠にして、電車内でスマホ片手で解ける4択クイズを作成してください。
+
+【出題条件】
+- 残り乗車時間: ${availableMinutes}分
+- 作成する問題数: 必ず${questionCount}問
+- ユーザーの疲労度: ${fatigueDesc}
+- 過去のアンケート改善指示: ${feedbackInstruction}
+
+【厳守ルール】
+1. 必ず提供された「授業資料テキスト」の内容のみから出題し、資料に書かれていない外部知識を勝手に入れないこと（ハルシネーション防止）。
+2. 解説（explanation）には、なぜそれが正解なのかと、資料のどの記述（ページ番号があれば[p.X]も）に基づくかを簡潔に記載すること。
+3. 出力は必ず以下のJSONスキーマに厳密に従ったJSON配列のみを出力すること（Markdownの\`\`\`jsonなどは不要）。
+
+[
+  {
+    "question": "問題文",
+    "options": ["選択肢1", "選択肢2", "選択肢3", "選択肢4"],
+    "answerIndex": 0,
+    "explanation": "解説文"
+  }
+]
+
+【授業資料テキスト】
+${material}
+`;
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.4,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error?.message || `APIエラー (${response.status})`);
+      }
+
+      const data = await response.json();
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error('AIからの応答が空でした。');
+
+      const questions = JSON.parse(rawText);
+      if (!Array.isArray(questions) || questions.length === 0) {
+        throw new Error('問題データの形式が正しくありません。');
+      }
+
+      // クイズ状態を保存（オフラインでも継続可能にする）
+      state.currentQuiz = {
+        questions: questions,
+        currentIndex: 0,
+        score: 0,
+        availableMinutes: availableMinutes
+      };
+      saveState();
+
+      switchView('quiz');
+      renderCurrentQuestion();
+    } catch (error) {
+      console.error(error);
+      alert(`問題の生成に失敗しました：\n${error.message}\n\nAPIキーが正しいか確認してください。`);
+      switchView('home');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ==================== クイズ進行・採点 ====================
+  function renderCurrentQuestion() {
+    const qState = state.currentQuiz;
+    const total = qState.questions.length;
+    const idx = qState.currentIndex;
+    const item = qState.questions[idx];
+
+    document.getElementById('qCurrentNum').textContent = idx + 1;
+    document.getElementById('qTotalNum').textContent = total;
+    document.getElementById('quizTimerBadge').textContent = `乗車時間: ${qState.availableMinutes}分枠`;
+    document.getElementById('quizProgressBar').style.width = `${((idx + 1) / total) * 100}%`;
+    document.getElementById('questionText').textContent = item.question;
+
+    // 解説と次へボタンを隠す
+    const expBox = document.getElementById('explanationBox');
+    expBox.classList.add('hidden');
+    document.getElementById('nextQuestionBtn').classList.add('hidden');
+
+    // 4択ボタン生成
+    const container = document.getElementById('optionsContainer');
+    container.innerHTML = '';
+    const labels = ['A', 'B', 'C', 'D'];
+
+    item.options.forEach((optText, optIdx) => {
+      const btn = document.createElement('button');
+      btn.className = 'option-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.99] transition flex items-start gap-3';
+      btn.innerHTML = `
+        <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${labels[optIdx]}</span>
+        <span class="text-xs font-bold text-slate-800 leading-snug select-text">${escapeHtml(optText)}</span>
+      `;
+      btn.onclick = () => handleAnswer(optIdx);
+      container.appendChild(btn);
+    });
+  }
+
+  function handleAnswer(selectedIndex) {
+    const qState = state.currentQuiz;
+    const item = qState.questions[qState.currentIndex];
+    const isCorrect = selectedIndex === item.answerIndex;
+
+    if (isCorrect) {
+      qState.score += 1;
+    }
+
+    // 全ボタン無効化＆色分け
+    const buttons = document.querySelectorAll('.option-btn');
+    buttons.forEach((btn, idx) => {
+      btn.disabled = true;
+      if (idx === item.answerIndex) {
+        btn.className = 'option-btn w-full text-left p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 flex items-start gap-3';
+      } else if (idx === selectedIndex && !isCorrect) {
+        btn.className = 'option-btn w-full text-left p-3.5 rounded-xl border-2 border-rose-500 bg-rose-50 flex items-start gap-3';
+      } else {
+        btn.className = 'option-btn w-full text-left p-3.5 rounded-xl border border-slate-200 bg-slate-50 opacity-60 flex items-start gap-3';
+      }
+    });
+
+    // 解説表示
+    const expBox = document.getElementById('explanationBox');
+    const judgeText = document.getElementById('resultJudgeText');
+    expBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'bg-rose-50', 'border-rose-200');
+
+    if (isCorrect) {
+      expBox.classList.add('bg-emerald-50', 'border-emerald-200');
+      judgeText.className = 'font-extrabold text-sm mb-1 text-emerald-700';
+      judgeText.textContent = '⭕ 正解！ナイス判断です！';
+    } else {
+      expBox.classList.add('bg-rose-50', 'border-rose-200');
+      judgeText.className = 'font-extrabold text-sm mb-1 text-rose-700';
+      judgeText.textContent = `❌ 惜しい！正解は「${['A', 'B', 'C', 'D'][item.answerIndex]}」です`;
+    }
+
+    document.getElementById('explanationText').textContent = item.explanation;
+
+    const nextBtn = document.getElementById('nextQuestionBtn');
+    nextBtn.textContent = (qState.currentIndex + 1 < qState.questions.length) ? '次の問題へ ➔' : '結果とAI講評を見る 🎉';
+    nextBtn.classList.remove('hidden');
+
+    saveState();
+  }
+
+  function nextQuestion() {
+    const qState = state.currentQuiz;
+    qState.currentIndex += 1;
+
+    if (qState.currentIndex < qState.questions.length) {
+      saveState();
+      renderCurrentQuestion();
+    } else {
+      finishQuest();
+    }
+  }
+
+  // ==================== 結果画面＆アンケート保存 ====================
+  function finishQuest() {
+    const qState = state.currentQuiz;
+    const total = qState.questions.length;
+    const score = qState.score;
+    const rate = Math.round((score / total) * 100);
+
+    document.getElementById('scoreDisplay').textContent = score;
+    document.getElementById('totalScoreDisplay').textContent = total;
+    document.getElementById('usedMinutesDisplay').textContent = qState.availableMinutes;
+
+    // 簡易AI講評メッセージ
+    let comment = '';
+    if (rate >= 80) {
+      comment = `正答率${rate}%！素晴らしい集中力です。通学時間の${qState.availableMinutes}分を完全に自分の武器に変えましたね。この調子なら試験前も余裕を持って迎えられます！`;
+    } else if (rate >= 50) {
+      comment = `正答率${rate}%！移動中のスキマ時間でこれだけ解ければ十分合格点です。間違えた問題の解説を頭に入れたことで、記憶の定着率（テスト効果）が大きく高まっています。`;
+    } else {
+      comment = `正答率${rate}%！疲れている中、SNSを見ずに最後まで解き切ったこと自体が大きな前進です。「間違えた箇所＝試験前に気づけてラッキーな箇所」なので、次回また復習しましょう！`;
+    }
+    document.getElementById('aiOverallComment').textContent = comment;
+
+    // 連続日数（ストリーク）更新
+    const today = new Date().toDateString();
+    if (state.lastCompletedDate !== today) {
+      state.streak += 1;
+      state.lastCompletedDate = today;
+    }
+
+    // 完了したので進行中クイズをクリア
+    state.currentQuiz = null;
+    saveState();
+    updateUI();
+    checkSavedQuiz();
+    switchView('result');
+  }
+
+  function selectSurvey(category, value, btnEl) {
+    state.surveyDraft[category] = value;
+    document.querySelectorAll(`.survey-${category}`).forEach(b => {
+      b.className = `survey-${category} py-2 rounded-lg border border-slate-300 font-medium`;
+    });
+    btnEl.className = `survey-${category} py-2 rounded-lg border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold`;
+  }
+
+  function saveSurveyAndReturn() {
+    state.feedbackHistory.push({ ...state.surveyDraft });
+    if (state.feedbackHistory.length > 10) state.feedbackHistory.shift();
+    saveState();
+    updateUI();
+    switchView('home');
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+</script>
+</body>
+</html>
