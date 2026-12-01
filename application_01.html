@@ -385,4 +385,412 @@
     let baseCount = Math.max(3, Math.min(12, Math.round(available / 3.2)));
     if (state.fatigue === 'high') baseCount = Math.max(3, baseCount - 1);
     if (state.fatigue === 'low') baseCount = Math.min(12, baseCount + 1);
-    document.getElementById('recommendedCountDisplay
+    document.getElementById('recommendedCountDisplay').textContent = `目安: ${baseCount}問`;
+
+    [0, 5, 10, 15].forEach(d => {
+      const btn = document.getElementById(`delay-btn-${d}`);
+      if (state.delayMinutes === d) {
+        btn.className = 'delay-btn py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold';
+      } else {
+        btn.className = 'delay-btn py-1.5 rounded-lg bg-slate-700 text-slate-200';
+      }
+    });
+
+    ['low', 'medium', 'high'].forEach(f => {
+      const btn = document.getElementById(`fatigue-${f}`);
+      if (state.fatigue === f) {
+        btn.className = 'fatigue-btn border-2 border-indigo-600 bg-indigo-50 rounded-xl p-2.5 text-center transition';
+      } else {
+        btn.className = 'fatigue-btn border-2 border-slate-200 rounded-xl p-2.5 text-center transition';
+      }
+    });
+
+    const fbText = document.getElementById('feedbackSummaryText');
+    if (state.feedbackHistory.length > 0) {
+      const latest = state.feedbackHistory[state.feedbackHistory.length - 1];
+      fbText.textContent = `直近の評価（量:${latest.volume} / 難易度:${latest.difficulty} / 精度:${latest.accuracy}）を反映して次回の問題を最適化します。`;
+    }
+  }
+
+  function setDelay(mins) {
+    state.delayMinutes = mins;
+    saveState();
+    updateUI();
+  }
+
+  function setFatigue(level) {
+    state.fatigue = level;
+    saveState();
+    updateUI();
+  }
+
+  function updateCharCount() {
+    const len = document.getElementById('materialText').value.length;
+    document.getElementById('charCount').textContent = len.toLocaleString();
+  }
+
+  function loadSampleMaterial() {
+    const sample = `【心理学概論 第4回：記憶のメカニズムと忘却曲線】
+人間の記憶は大きく「感覚記憶」「短期記憶（ワーキングメモリ）」「長期記憶」の3段階に分類される。
+1. 感覚記憶：五感を通じて入ってきた情報が1〜2秒だけ保持される記憶。注意を向けられた情報だけが短期記憶へ送られる。
+2. 短期記憶：数十秒間だけ保持される記憶で、同時に保持できる容量（マジカルナンバー）はかつて「7±2」とされていたが、近年の研究（Cowan, 2001）では「4±1（約4チャンク）」とされている。情報を意味のあるまとまりにグループ化することを「チャンキング」と呼ぶ。
+3. 長期記憶：半永久的に保持される記憶。意識的に思い出せる「陳述記憶（エピソード記憶・意味記憶）」と、体で覚える「非陳述記憶（手続き記憶・プライミング）」に分かれる。
+また、ドイツの心理学者エビングハウスは、無意味音節を用いた実験により「忘却曲線」を提唱した。学習直後から急激に忘却が進み、20分後には約42%、1時間後には約56%、1日後には約74%を忘却する。これを防ぐには、間隔を空けて復習する「分散学習」や、ただ読み返すのではなく思い出す練習をする「検索練習（テスト効果）」が極めて有効である。`;
+    document.getElementById('materialText').value = sample;
+    document.getElementById('pdfStatusText').textContent = 'サンプル資料（心理学概論）を読み込みました';
+    updateCharCount();
+  }
+
+  async function handlePdfUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const statusEl = document.getElementById('pdfStatusText');
+    statusEl.textContent = '⏳ PDFから文字を抽出中...';
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let extractedText = '';
+
+      const maxPages = Math.min(pdf.numPages, 20);
+      for (let i = 1; i <= maxPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        const pageText = content.items.map(item => item.str).join(' ');
+        extractedText += `[p.${i}] ${pageText}\n`;
+        if (extractedText.length >= 10000) break;
+      }
+
+      extractedText = extractedText.slice(0, 10000);
+      if (extractedText.trim().length < 20) {
+        alert('PDFからテキストを抽出できませんでした（スキャン画像のみのPDFの可能性があります）。テキストを直接貼り付けてください。');
+        statusEl.textContent = '📄 PDFレジュメを選択して自動読み込み';
+        return;
+      }
+
+      document.getElementById('materialText').value = extractedText;
+      statusEl.textContent = `✅ ${file.name}（${maxPages}ページ分）を読み込み完了`;
+      updateCharCount();
+    } catch (err) {
+      console.error(err);
+      alert('PDFの読み込み中にエラーが発生しました。');
+      statusEl.textContent = '📄 PDFレジュメを選択して自動読み込み';
+    }
+  }
+
+  function openSettings() {
+    document.getElementById('apiKeyInput').value = state.apiKey;
+    document.getElementById('homeStationInput').value = state.homeStation;
+    document.getElementById('univStationInput').value = state.univStation;
+    document.getElementById('trainMinutesInput').value = state.trainMinutes;
+    document.getElementById('walkMinutesInput').value = state.walkMinutes;
+    document.getElementById('settingsModal').classList.remove('hidden');
+  }
+
+  function closeSettings() {
+    document.getElementById('settingsModal').classList.add('hidden');
+  }
+
+  function saveSettings() {
+    state.apiKey = document.getElementById('apiKeyInput').value.trim();
+    state.homeStation = document.getElementById('homeStationInput').value.trim() || '自宅最寄り駅';
+    state.univStation = document.getElementById('univStationInput').value.trim() || '大学最寄り駅';
+    state.trainMinutes = Math.max(5, Number(document.getElementById('trainMinutesInput').value) || 25);
+    state.walkMinutes = Math.max(0, Number(document.getElementById('walkMinutesInput').value) || 5);
+    saveState();
+    updateUI();
+    closeSettings();
+  }
+
+  function switchView(viewName) {
+    ['home', 'loading', 'quiz', 'result'].forEach(v => {
+      document.getElementById(`view-${v}`).classList.add('hidden');
+    });
+    document.getElementById(`view-${viewName}`).classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+
+  function checkSavedQuiz() {
+    if (state.currentQuiz && state.currentQuiz.questions && state.currentQuiz.questions.length > 0) {
+      document.getElementById('resumeBanner').classList.remove('hidden');
+    } else {
+      document.getElementById('resumeBanner').classList.add('hidden');
+    }
+  }
+
+  function resumeQuiz() {
+    if (!state.currentQuiz) return;
+    switchView('quiz');
+    renderCurrentQuestion();
+  }
+
+  // ==================== Gemini API呼び出し（最新モデル対応） ====================
+  async function startQuest() {
+    if (!state.apiKey) {
+      alert('右上の歯車アイコンから「Google Gemini APIキー」を設定してください。');
+      openSettings();
+      return;
+    }
+
+    const material = document.getElementById('materialText').value.trim();
+    if (material.length < 30) {
+      alert('授業資料のPDFを読み込むか、テキストを30文字以上入力してください（右上の「サンプル資料を入れる」でも試せます）。');
+      return;
+    }
+
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+    switchView('loading');
+
+    const availableMinutes = Math.max(5, Number(state.trainMinutes) + Number(state.delayMinutes) - Number(state.walkMinutes));
+    let questionCount = Math.max(3, Math.min(12, Math.round(availableMinutes / 3.2)));
+    if (state.fatigue === 'high') questionCount = Math.max(3, questionCount - 1);
+    if (state.fatigue === 'low') questionCount = Math.min(12, questionCount + 1);
+
+    const fatigueDesc = {
+      low: '元気で集中力が高い（少し思考力を問う応用問題やひねりのある選択肢も混ぜる）',
+      medium: '普通のコンディション（基礎理解と重要な概念をバランスよく問う標準レベル）',
+      high: 'かなり疲れている（電車内で直感的に読める短めの問題文で、基礎用語を確認する優しめレベル）'
+    }[state.fatigue];
+
+    let feedbackInstruction = '初回利用のため標準的なバランスで作成してください。';
+    if (state.feedbackHistory.length > 0) {
+      const recent = state.feedbackHistory.slice(-3);
+      feedbackInstruction = '過去のユーザー評価履歴: ' + recent.map((f, idx) =>
+        `[${idx + 1}回前: 量=${f.volume}, 難易度=${f.difficulty}, 精度=${f.accuracy}]`
+      ).join(' / ') + '。この評価を踏まえ、「多すぎた」なら少しテンポよく解ける問題に、「難しすぎた/簡単すぎた」なら難易度を調整してください。';
+    }
+
+    const prompt = `
+あなたは大学生の通学スキマ時間学習を支援するプロのAI講師です。
+以下の条件と「授業資料テキスト」のみを根拠にして、電車内でスマホ片手で解ける4択クイズを作成してください。
+
+【出題条件】
+- 残り乗車時間: ${availableMinutes}分
+- 作成する問題数: 必ず${questionCount}問
+- ユーザーの疲労度: ${fatigueDesc}
+- 過去のアンケート改善指示: ${feedbackInstruction}
+
+【厳守ルール】
+1. 必ず提供された「授業資料テキスト」の内容のみから出題し、資料に書かれていない外部知識を勝手に入れないこと（ハルシネーション防止）。
+2. 解説（explanation）には、なぜそれが正解なのかと、資料のどの記述（ページ番号があれば[p.X]も）に基づくかを簡潔に記載すること。
+3. 出力は必ず以下のJSONスキーマに厳密に従ったJSON配列のみを出力すること。
+
+[
+  {
+    "question": "問題文",
+    "options": ["選択肢1", "選択肢2", "選択肢3", "選択肢4"],
+    "answerIndex": 0,
+    "explanation": "解説文"
+  }
+]
+
+【授業資料テキスト】
+${material}
+`;
+
+    // 最新モデル（gemini-3.8-flash）を優先し、失敗時はフォールバックモデルを自動試行
+    const models = ['gemini-3.8-flash', 'gemini-3.8-flash-lite', 'gemini-2.5-flash-lite'];
+    let data = null;
+    let lastError = '';
+
+    try {
+      for (const model of models) {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.4,
+              responseMimeType: "application/json"
+            }
+          })
+        });
+
+        if (response.ok) {
+          data = await response.json();
+          break;
+        } else {
+          const errData = await response.json().catch(() => ({}));
+          lastError = errData.error?.message || `APIエラー (${response.status})`;
+        }
+      }
+
+      if (!data) {
+        throw new Error(lastError);
+      }
+
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error('AIからの応答が空でした。');
+
+      const questions = JSON.parse(rawText);
+      if (!Array.isArray(questions) || questions.length === 0) {
+        throw new Error('問題データの形式が正しくありません。');
+      }
+
+      state.currentQuiz = {
+        questions: questions,
+        currentIndex: 0,
+        score: 0,
+        availableMinutes: availableMinutes
+      };
+      saveState();
+
+      switchView('quiz');
+      renderCurrentQuestion();
+    } catch (error) {
+      console.error(error);
+      alert(`問題の生成に失敗しました：\n${error.message}`);
+      switchView('home');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderCurrentQuestion() {
+    const qState = state.currentQuiz;
+    const total = qState.questions.length;
+    const idx = qState.currentIndex;
+    const item = qState.questions[idx];
+
+    document.getElementById('qCurrentNum').textContent = idx + 1;
+    document.getElementById('qTotalNum').textContent = total;
+    document.getElementById('quizTimerBadge').textContent = `乗車時間: ${qState.availableMinutes}分枠`;
+    document.getElementById('quizProgressBar').style.width = `${((idx + 1) / total) * 100}%`;
+    document.getElementById('questionText').textContent = item.question;
+
+    const expBox = document.getElementById('explanationBox');
+    expBox.classList.add('hidden');
+    document.getElementById('nextQuestionBtn').classList.add('hidden');
+
+    const container = document.getElementById('optionsContainer');
+    container.innerHTML = '';
+    const labels = ['A', 'B', 'C', 'D'];
+
+    item.options.forEach((optText, optIdx) => {
+      const btn = document.createElement('button');
+      btn.className = 'option-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.99] transition flex items-start gap-3';
+      btn.innerHTML = `
+        <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${labels[optIdx]}</span>
+        <span class="text-xs font-bold text-slate-800 leading-snug select-text">${escapeHtml(optText)}</span>
+      `;
+      btn.onclick = () => handleAnswer(optIdx);
+      container.appendChild(btn);
+    });
+  }
+
+  function handleAnswer(selectedIndex) {
+    const qState = state.currentQuiz;
+    const item = qState.questions[qState.currentIndex];
+    const isCorrect = selectedIndex === item.answerIndex;
+
+    if (isCorrect) {
+      qState.score += 1;
+    }
+
+    const buttons = document.querySelectorAll('.option-btn');
+    buttons.forEach((btn, idx) => {
+      btn.disabled = true;
+      if (idx === item.answerIndex) {
+        btn.className = 'option-btn w-full text-left p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 flex items-start gap-3';
+      } else if (idx === selectedIndex && !isCorrect) {
+        btn.className = 'option-btn w-full text-left p-3.5 rounded-xl border-2 border-rose-500 bg-rose-50 flex items-start gap-3';
+      } else {
+        btn.className = 'option-btn w-full text-left p-3.5 rounded-xl border border-slate-200 bg-slate-50 opacity-60 flex items-start gap-3';
+      }
+    });
+
+    const expBox = document.getElementById('explanationBox');
+    const judgeText = document.getElementById('resultJudgeText');
+    expBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'bg-rose-50', 'border-rose-200');
+
+    if (isCorrect) {
+      expBox.classList.add('bg-emerald-50', 'border-emerald-200');
+      judgeText.className = 'font-extrabold text-sm mb-1 text-emerald-700';
+      judgeText.textContent = '⭕ 正解！ナイス判断です！';
+    } else {
+      expBox.classList.add('bg-rose-50', 'border-rose-200');
+      judgeText.className = 'font-extrabold text-sm mb-1 text-rose-700';
+      judgeText.textContent = `❌ 惜しい！正解は「${['A', 'B', 'C', 'D'][item.answerIndex]}」です`;
+    }
+
+    document.getElementById('explanationText').textContent = item.explanation;
+
+    const nextBtn = document.getElementById('nextQuestionBtn');
+    nextBtn.textContent = (qState.currentIndex + 1 < qState.questions.length) ? '次の問題へ ➔' : '結果とAI講評を見る 🎉';
+    nextBtn.classList.remove('hidden');
+
+    saveState();
+  }
+
+  function nextQuestion() {
+    const qState = state.currentQuiz;
+    qState.currentIndex += 1;
+
+    if (qState.currentIndex < qState.questions.length) {
+      saveState();
+      renderCurrentQuestion();
+    } else {
+      finishQuest();
+    }
+  }
+
+  function finishQuest() {
+    const qState = state.currentQuiz;
+    const total = qState.questions.length;
+    const score = qState.score;
+    const rate = Math.round((score / total) * 100);
+
+    document.getElementById('scoreDisplay').textContent = score;
+    document.getElementById('totalScoreDisplay').textContent = total;
+    document.getElementById('usedMinutesDisplay').textContent = qState.availableMinutes;
+
+    let comment = '';
+    if (rate >= 80) {
+      comment = `正答率${rate}%！素晴らしい集中力です。通学時間の${qState.availableMinutes}分を完全に自分の武器に変えましたね。この調子なら試験前も余裕を持って迎えられます！`;
+    } else if (rate >= 50) {
+      comment = `正答率${rate}%！移動中のスキマ時間でこれだけ解ければ十分合格点です。間違えた問題の解説を頭に入れたことで、記憶の定着率（テスト効果）が大きく高まっています。`;
+    } else {
+      comment = `正答率${rate}%！疲れている中、SNSを見ずに最後まで解き切ったこと自体が大きな前進です。「間違えた箇所＝試験前に気づけてラッキーな箇所」なので、次回また復習しましょう！`;
+    }
+    document.getElementById('aiOverallComment').textContent = comment;
+
+    const today = new Date().toDateString();
+    if (state.lastCompletedDate !== today) {
+      state.streak += 1;
+      state.lastCompletedDate = today;
+    }
+
+    state.currentQuiz = null;
+    saveState();
+    updateUI();
+    checkSavedQuiz();
+    switchView('result');
+  }
+
+  function selectSurvey(category, value, btnEl) {
+    state.surveyDraft[category] = value;
+    document.querySelectorAll(`.survey-${category}`).forEach(b => {
+      b.className = `survey-${category} py-2 rounded-lg border border-slate-300 font-medium`;
+    });
+    btnEl.className = `survey-${category} py-2 rounded-lg border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold`;
+  }
+
+  function saveSurveyAndReturn() {
+    state.feedbackHistory.push({ ...state.surveyDraft });
+    if (state.feedbackHistory.length > 10) state.feedbackHistory.shift();
+    saveState();
+    updateUI();
+    switchView('home');
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+</script>
+</body>
+</html>
