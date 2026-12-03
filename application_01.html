@@ -514,6 +514,20 @@
 <script>
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
+  // Googleスプレッドシート集計用 ウェブアプリURL（デプロイ済み）
+  const GAS_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbxeFnCOF-8IjWVhkuEj7C4UzBBMDsLobNbufx5KXngZASBLMcT_Wjct8O0P0hOrsaxU8Q/exec';
+
+  // スプレッドシートへ匿名集計データを送信する関数
+  function sendAnalyticsToSheet(payload) {
+    if (!GAS_ENDPOINT_URL) return;
+    fetch(GAS_ENDPOINT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(payload)
+    }).catch(err => console.warn('Analytics send skipped:', err));
+  }
+
   // 初期5科目スロット生成ヘルパー
   function createDefaultSlots() {
     return [
@@ -532,8 +546,8 @@
       major: '',
       goal: ''
     },
-    handedness: 'right', // 'right' or 'left'
-    appMode: 'train',    // 'train' or 'normal'
+    handedness: 'right',
+    appMode: 'train',
     manualCount: 5,
     apiKey: '',
     homeStation: '自宅最寄り駅',
@@ -574,7 +588,6 @@
         state.slots = createDefaultSlots();
       }
     } else {
-      // 旧バージョン(v1)からのデータ引き継ぎ
       const oldSaved = localStorage.getItem('trainquest_state_v1');
       if (oldSaved) {
         const oldParsed = JSON.parse(oldSaved);
@@ -609,6 +622,15 @@
     state.profile.goal = document.getElementById('obGoalInput').value.trim();
     state.termsAgreed = true;
     saveState();
+
+    // Googleスプレッドシートへ初回属性データを送信
+    sendAnalyticsToSheet({
+      eventType: '初回登録',
+      grade: state.profile.grade,
+      major: state.profile.major,
+      goal: state.profile.goal
+    });
+
     document.getElementById('onboardingModal').classList.add('hidden');
     updateUI();
   }
@@ -623,12 +645,10 @@
 
   // ==================== UI全体更新 ====================
   function updateUI() {
-    // APIキーバナー
     const banner = document.getElementById('apiKeyBanner');
     if (!state.apiKey) banner.classList.remove('hidden');
     else banner.classList.add('hidden');
 
-    // ヘッダー属性・広告パーソナライズ表示
     const subParts = [state.profile.grade, state.profile.major].filter(Boolean);
     if (subParts.length > 0) {
       document.getElementById('headerUserSubtitle').textContent = `${subParts.join(' / ')} モード`;
@@ -639,7 +659,6 @@
 
     document.getElementById('streakCount').textContent = state.streak;
 
-    // モード切替（電車モード / 通常モード）
     const isTrain = state.appMode === 'train';
     document.getElementById('mode-btn-train').className = isTrain
       ? 'py-2 rounded-lg bg-white text-indigo-700 shadow-sm transition flex items-center justify-center gap-1.5'
@@ -651,7 +670,6 @@
     document.getElementById('trainModeCard').classList.toggle('hidden', !isTrain);
     document.getElementById('normalModeCard').classList.toggle('hidden', isTrain);
 
-    // 電車モード時間計算
     document.getElementById('routeDisplay').textContent = `${state.homeStation} ➔ ${state.univStation}`;
     const available = Math.max(5, Number(state.trainMinutes) + Number(state.delayMinutes) - Number(state.walkMinutes));
     document.getElementById('availableMinutesDisplay').textContent = available;
@@ -670,7 +688,6 @@
         : 'delay-btn py-1.5 rounded-lg bg-slate-700 text-slate-200';
     });
 
-    // 通常モード手動問題数ボタン
     [3, 5, 10, 15].forEach(c => {
       const btn = document.getElementById(`mcount-btn-${c}`);
       btn.className = state.manualCount === c
@@ -678,7 +695,6 @@
         : 'mcount-btn py-2 rounded-lg bg-slate-700 text-slate-200';
     });
 
-    // 疲労度ボタン
     ['low', 'medium', 'high'].forEach(f => {
       const btn = document.getElementById(`fatigue-${f}`);
       btn.className = state.fatigue === f
@@ -686,7 +702,6 @@
         : 'fatigue-btn border-2 border-slate-200 rounded-xl p-2.5 text-center transition';
     });
 
-    // 5科目タブのラベルとアクティブ状態更新
     state.slots.forEach((slot, idx) => {
       const tab = document.getElementById(`slot-tab-${idx}`);
       const shortName = (slot.title || `科目${idx + 1}`).slice(0, 6);
@@ -697,7 +712,6 @@
         : 'slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-600 truncate';
     });
 
-    // フィードバック状態表示
     const fbText = document.getElementById('feedbackSummaryText');
     if (state.feedbackHistory.length > 0) {
       const latest = state.feedbackHistory[state.feedbackHistory.length - 1];
@@ -809,7 +823,6 @@
         return;
       }
 
-      // ファイル名から拡張子を除いて科目タイトルが初期値なら自動入力
       const cleanName = file.name.replace(/\.pdf$/i, '');
       const titleInput = document.getElementById('slotTitleInput');
       if (titleInput.value.startsWith('科目')) {
@@ -909,7 +922,6 @@
     btn.disabled = true;
     switchView('loading');
 
-    // モードに応じた問題数・時間ラベル計算
     let questionCount = 5;
     let modeLabel = '';
     if (state.appMode === 'train') {
@@ -923,7 +935,6 @@
       modeLabel = `通常 ${questionCount}問演習`;
     }
 
-    // 科目別初期難易度 × 今日の疲労度
     const subjectDiffDesc = {
       easy: '【基礎・入門レベル】基本用語の意味や定義を問うストレートな出題',
       normal: '【標準レベル】講義の重要概念や因果関係の理解を問う出題',
@@ -1053,7 +1064,6 @@ ${material}
     document.getElementById('quizProgressBar').style.width = `${((idx + 1) / total) * 100}%`;
     document.getElementById('questionText').textContent = item.question;
 
-    // 次へボタンを利き手側の親指位置に寄せる
     const nextWrapper = document.getElementById('nextBtnWrapper');
     nextWrapper.className = isLeft ? 'flex justify-start pt-1' : 'flex justify-end pt-1';
 
@@ -1067,7 +1077,6 @@ ${material}
 
     item.options.forEach((optText, optIdx) => {
       const btn = document.createElement('button');
-      // 右利きなら右側にA/B/C/Dバッジを配置して親指タップしやすくする
       const flexDir = isLeft ? 'flex-row' : 'flex-row-reverse justify-between';
       btn.className = `option-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.99] transition flex items-center gap-3 ${flexDir}`;
       btn.innerHTML = `
@@ -1163,6 +1172,18 @@ ${material}
       state.lastCompletedDate = today;
     }
 
+    // Googleスプレッドシートへ学習完了・傾向データを送信
+    sendAnalyticsToSheet({
+      eventType: '学習完了',
+      grade: state.profile.grade,
+      major: state.profile.major,
+      goal: state.profile.goal,
+      categoryTag: detectCategoryTag(qState.subjectTitle),
+      subjectTitle: qState.subjectTitle,
+      modeLabel: qState.modeLabel,
+      scoreRate: `${rate}%`
+    });
+
     state.currentQuiz = null;
     saveState();
     updateUI();
@@ -1184,6 +1205,15 @@ ${material}
     saveState();
     updateUI();
     switchView('home');
+  }
+
+  function detectCategoryTag(title) {
+    const t = (title || '').toLowerCase();
+    if (/数学|統計|微積|線形|物理|情報|プログラミング/.test(t)) return '理系・数学・IT';
+    if (/経済|経営|会計|簿記|商学|マーケ|法学/.test(t)) return '社会科学・ビジネス';
+    if (/健康|医学|看護|栄養|スポーツ|心理|生物/.test(t)) return '健康・医療・心理';
+    if (/英語|toeic|toefl|中国語|語学/.test(t)) return '語学・国際';
+    return '一般教養・その他';
   }
 
   function escapeHtml(str) {
