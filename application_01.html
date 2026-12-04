@@ -9,49 +9,118 @@
   <title>TrainQuest - 通学スキマ時間AI学習</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- PDF.js (PDFテキスト抽出用) -->
+  <!-- PDF.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
+    :root {
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-light: #eef2ff;
+      --primary-border: #c7d2fe;
+      --primary-text: #3730a3;
+      --bg-outer: #f1f5f9;
+      --bg-app: #ffffff;
+      --bg-card: #f8fafc;
+      --border-card: #e2e8f0;
+      --text-main: #1e293b;
+      --text-sub: #64748b;
+    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
-      background-color: #f1f5f9;
+      background-color: var(--bg-outer);
+      color: var(--text-main);
       -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.25s, color 0.25s;
     }
     .app-container {
       max-width: 440px;
       margin: 0 auto;
       min-height: 100dvh;
-      background-color: #ffffff;
+      background-color: var(--bg-app);
       display: flex;
       flex-direction: column;
-      box-shadow: 0 0 25px rgba(0, 0, 0, 0.06);
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.08);
+      transition: background-color 0.25s;
     }
+    .theme-header { background-color: var(--primary); }
+    .theme-btn-primary { background-color: var(--primary); color: #ffffff; }
+    .theme-btn-primary:hover { background-color: var(--primary-hover); }
+    .theme-soft-box { background-color: var(--primary-light); border-color: var(--primary-border); color: var(--primary-text); }
+    .theme-progress-fill { background-color: var(--primary); }
+
+    /* ミッドナイト・ダーク（黒テーマ）専用オーバーライド */
+    body.dark-theme {
+      --bg-outer: #020617;
+      --bg-app: #0f172a;
+      --bg-card: #1e293b;
+      --border-card: #334155;
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+    }
+    body.dark-theme .surface-card {
+      background-color: #1e293b !important;
+      border-color: #334155 !important;
+      color: #f1f5f9 !important;
+    }
+    body.dark-theme .surface-input {
+      background-color: #0f172a !important;
+      border-color: #475569 !important;
+      color: #f8fafc !important;
+    }
+    body.dark-theme .text-slate-800,
+    body.dark-theme .text-slate-700 { color: #f1f5f9 !important; }
+    body.dark-theme .text-slate-600,
+    body.dark-theme .text-slate-500 { color: #94a3b8 !important; }
+    body.dark-theme .bg-white { background-color: #1e293b !important; }
+    body.dark-theme .bg-slate-50 { background-color: #1e293b !important; }
+    body.dark-theme .bg-slate-100 { background-color: #0f172a !important; }
+    body.dark-theme .bg-slate-200\/80 { background-color: #1e293b !important; }
+    body.dark-theme .border-slate-200,
+    body.dark-theme .border-slate-300 { border-color: #334155 !important; }
+
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="text-slate-800 select-none">
+<body class="select-none">
 
 <div class="app-container relative">
-  <!-- ヘッダー -->
-  <header class="bg-indigo-600 text-white px-4 pt-5 pb-4 flex items-center justify-between sticky top-0 z-20 shadow-sm">
+  <!-- ヘッダー（ホームはシンプルに保ち、右上にユーザーメニューボタン配置） -->
+  <header class="theme-header text-white px-4 pt-5 pb-4 flex items-center justify-between sticky top-0 z-30 shadow-sm transition-colors">
     <div class="flex items-center gap-2 cursor-pointer" onclick="switchView('home')">
       <span class="text-xl">🚃</span>
       <div>
         <h1 class="font-bold text-lg leading-tight tracking-tight">TrainQuest</h1>
-        <p id="headerUserSubtitle" class="text-[11px] text-indigo-200">通学20分を「単位と達成感」に</p>
+        <p id="headerUserSubtitle" class="text-[11px] text-white/80">通学20分を「単位と達成感」に</p>
       </div>
     </div>
-    <div class="flex items-center gap-2">
-      <div id="streakBadge" class="bg-indigo-700/80 px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1">
+    <div class="flex items-center gap-2 relative">
+      <div id="streakBadge" class="bg-black/25 px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1">
         🔥 <span id="streakCount">0</span>日連続
       </div>
-      <button onclick="openSettings()" class="p-2 rounded-full hover:bg-indigo-500 active:scale-95 transition" aria-label="設定">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      <!-- ユーザーメニューボタン -->
+      <button onclick="toggleUserMenu(event)" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition flex items-center justify-center border border-white/25" aria-label="ユーザーメニュー">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
         </svg>
       </button>
+
+      <!-- ユーザードロップダウンメニュー（設定 / ランク / テーマカラー） -->
+      <div id="userDropdownMenu" class="hidden absolute right-0 top-11 w-48 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 text-slate-800 overflow-hidden">
+        <button onclick="openRankModal()" class="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-slate-100 flex items-center gap-2.5 transition">
+          <span class="text-base">🏅</span>
+          <span>ランク・成績</span>
+        </button>
+        <button onclick="openThemeModal()" class="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-slate-100 flex items-center gap-2.5 transition">
+          <span class="text-base">🎨</span>
+          <span>テーマカラー</span>
+        </button>
+        <div class="border-t border-slate-200 my-1"></div>
+        <button onclick="openSettings()" class="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-slate-100 flex items-center gap-2.5 transition">
+          <span class="text-base">⚙️</span>
+          <span>設定</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -62,14 +131,14 @@
   </div>
 
   <!-- メインコンテンツエリア -->
-  <main class="flex-1 overflow-y-auto no-scrollbar pb-28">
+  <main class="flex-1 overflow-y-auto no-scrollbar pb-28" onclick="closeUserMenu()">
 
-    <!-- ==================== 1. ホーム画面 ==================== -->
+    <!-- ==================== 1. ホーム画面（ランク表示なしのクリーン構成） ==================== -->
     <section id="view-home" class="p-4 space-y-5">
 
       <!-- モード切替タブ（電車モード / 通常モード） -->
       <div class="bg-slate-200/80 p-1 rounded-xl grid grid-cols-2 text-xs font-bold">
-        <button onclick="setAppMode('train')" id="mode-btn-train" class="py-2 rounded-lg bg-white text-indigo-700 shadow-sm transition flex items-center justify-center gap-1.5">
+        <button onclick="setAppMode('train')" id="mode-btn-train" class="py-2 rounded-lg bg-white shadow-sm transition flex items-center justify-center gap-1.5">
           <span>🚃</span> 電車モード（自動時間）
         </button>
         <button onclick="setAppMode('normal')" id="mode-btn-normal" class="py-2 rounded-lg text-slate-600 transition flex items-center justify-center gap-1.5">
@@ -81,7 +150,7 @@
       <div id="trainModeCard" class="bg-gradient-to-br from-slate-800 to-slate-900 text-white rounded-2xl p-4 shadow-md">
         <div class="flex justify-between items-center text-xs text-slate-300 mb-2">
           <span id="routeDisplay">自宅最寄り駅 ➔ 大学最寄り駅</span>
-          <button onclick="openSettings()" class="underline text-indigo-300">駅を変更</button>
+          <button onclick="openSettings()" class="underline text-emerald-300">駅を変更</button>
         </div>
 
         <div class="flex items-end justify-between my-2">
@@ -111,10 +180,10 @@
       </div>
 
       <!-- 通常モード用カード -->
-      <div id="normalModeCard" class="hidden bg-gradient-to-br from-indigo-900 to-slate-900 text-white rounded-2xl p-4 shadow-md">
+      <div id="normalModeCard" class="hidden bg-gradient-to-br from-slate-800 to-slate-950 text-white rounded-2xl p-4 shadow-md">
         <div class="flex justify-between items-center mb-2">
-          <p class="text-xs font-bold text-indigo-200">📚 じっくり学習モード（問題数を手動指定）</p>
-          <span class="text-[11px] bg-indigo-700 px-2 py-0.5 rounded">時間制限なし</span>
+          <p class="text-xs font-bold text-slate-200">📚 じっくり学習モード（問題数を手動指定）</p>
+          <span class="text-[11px] bg-white/15 px-2 py-0.5 rounded">時間制限なし</span>
         </div>
         <p class="text-[11px] text-slate-300 mb-2.5">解きたい問題数を選択してください</p>
         <div class="grid grid-cols-4 gap-1.5 text-xs font-bold">
@@ -126,29 +195,29 @@
       </div>
 
       <!-- 途中再開バナー -->
-      <div id="resumeBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-center justify-between">
+      <div id="resumeBanner" class="hidden theme-soft-box border rounded-xl p-3 flex items-center justify-between">
         <div>
-          <p class="text-xs font-bold text-indigo-800">前回のクエストが途中です</p>
-          <p class="text-[11px] text-indigo-600">オフラインでも続きから解答できます</p>
+          <p class="text-xs font-bold">前回のクエストが途中です</p>
+          <p class="text-[11px] opacity-80">オフラインでも続きから解答できます</p>
         </div>
-        <button onclick="resumeQuiz()" class="bg-indigo-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow active:scale-95">続きを解く</button>
+        <button onclick="resumeQuiz()" class="theme-btn-primary text-xs font-bold px-3 py-2 rounded-lg shadow active:scale-95">続きを解く</button>
       </div>
 
       <!-- 今日の疲労度・コンディション -->
       <div>
         <label class="block text-xs font-bold text-slate-600 mb-2">1. 今の疲労度・気分（文章量とテンポを調整）</label>
         <div class="grid grid-cols-3 gap-2">
-          <button onclick="setFatigue('low')" id="fatigue-low" class="fatigue-btn border-2 border-slate-200 rounded-xl p-2.5 text-center transition">
+          <button onclick="setFatigue('low')" id="fatigue-low" class="fatigue-btn surface-card border-2 border-slate-200 rounded-xl p-2.5 text-center transition">
             <div class="text-xl mb-0.5">🔥</div>
             <div class="text-xs font-bold">元気・集中</div>
             <div class="text-[10px] text-slate-400">しっかり思考</div>
           </button>
-          <button onclick="setFatigue('medium')" id="fatigue-medium" class="fatigue-btn border-2 border-indigo-600 bg-indigo-50 rounded-xl p-2.5 text-center transition">
+          <button onclick="setFatigue('medium')" id="fatigue-medium" class="fatigue-btn surface-card border-2 rounded-xl p-2.5 text-center transition">
             <div class="text-xl mb-0.5">🙂</div>
-            <div class="text-xs font-bold text-indigo-900">ふつう</div>
-            <div class="text-[10px] text-indigo-600">バランス重視</div>
+            <div class="text-xs font-bold">ふつう</div>
+            <div class="text-[10px] text-slate-400">バランス重視</div>
           </button>
-          <button onclick="setFatigue('high')" id="fatigue-high" class="fatigue-btn border-2 border-slate-200 rounded-xl p-2.5 text-center transition">
+          <button onclick="setFatigue('high')" id="fatigue-high" class="fatigue-btn surface-card border-2 border-slate-200 rounded-xl p-2.5 text-center transition">
             <div class="text-xl mb-0.5">🥱</div>
             <div class="text-xs font-bold">かなり疲労</div>
             <div class="text-[10px] text-slate-400">サクッと短文</div>
@@ -157,30 +226,30 @@
       </div>
 
       <!-- 5科目保存スロット＆資料読み込み -->
-      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-3">
+      <div class="surface-card bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-3">
         <div class="flex items-center justify-between">
           <label class="text-xs font-bold text-slate-700">2. 保存済み科目スロット（最大5つ自動保存）</label>
-          <button onclick="loadSampleMaterial()" class="text-[11px] text-indigo-600 font-bold underline">サンプルを入れる</button>
+          <button onclick="loadSampleMaterial()" class="text-[11px] font-bold underline" style="color: var(--primary);">サンプルを入れる</button>
         </div>
 
         <!-- 5スロット切替タブ -->
         <div class="grid grid-cols-5 gap-1">
-          <button onclick="selectSlot(0)" id="slot-tab-0" class="slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white truncate">科目1</button>
-          <button onclick="selectSlot(1)" id="slot-tab-1" class="slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-600 truncate">科目2</button>
-          <button onclick="selectSlot(2)" id="slot-tab-2" class="slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-600 truncate">科目3</button>
-          <button onclick="selectSlot(3)" id="slot-tab-3" class="slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-600 truncate">科目4</button>
-          <button onclick="selectSlot(4)" id="slot-tab-4" class="slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-600 truncate">科目5</button>
+          <button onclick="selectSlot(0)" id="slot-tab-0" class="slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold truncate">科目1</button>
+          <button onclick="selectSlot(1)" id="slot-tab-1" class="slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold truncate">科目2</button>
+          <button onclick="selectSlot(2)" id="slot-tab-2" class="slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold truncate">科目3</button>
+          <button onclick="selectSlot(3)" id="slot-tab-3" class="slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold truncate">科目4</button>
+          <button onclick="selectSlot(4)" id="slot-tab-4" class="slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold truncate">科目5</button>
         </div>
 
         <!-- 科目名 ＆ 科目別初期難易度設定 -->
         <div class="grid grid-cols-12 gap-2">
           <div class="col-span-7">
             <label class="block text-[10px] font-bold text-slate-500 mb-1">科目・資料タイトル</label>
-            <input type="text" id="slotTitleInput" oninput="saveCurrentSlotData()" placeholder="例：経済学入門 / 簿記2級" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white select-text" />
+            <input type="text" id="slotTitleInput" oninput="saveCurrentSlotData()" placeholder="例：経済学入門 / 簿記2級" class="surface-input w-full text-xs p-2 border border-slate-300 rounded-lg bg-white select-text" />
           </div>
           <div class="col-span-5">
             <label class="block text-[10px] font-bold text-slate-500 mb-1">この科目の初期難易度</label>
-            <select id="slotDifficultySelect" onchange="saveCurrentSlotData()" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-bold text-slate-700">
+            <select id="slotDifficultySelect" onchange="saveCurrentSlotData()" class="surface-input w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-bold text-slate-700">
               <option value="easy">🌱 基礎・入門</option>
               <option value="normal" selected>📘 標準レベル</option>
               <option value="hard">🔥 応用・難関</option>
@@ -189,15 +258,15 @@
         </div>
 
         <!-- PDFアップロードボタン -->
-        <label class="flex items-center justify-center gap-2 w-full py-2.5 px-3 border-2 border-dashed border-indigo-300 bg-indigo-50/70 hover:bg-indigo-50 rounded-xl cursor-pointer transition">
+        <label class="theme-soft-box flex items-center justify-center gap-2 w-full py-2.5 px-3 border-2 border-dashed rounded-xl cursor-pointer transition">
           <span class="text-base">📄</span>
-          <span id="pdfStatusText" class="text-xs font-bold text-indigo-700">PDFレジュメを選択（この科目に保存）</span>
+          <span id="pdfStatusText" class="text-xs font-bold">PDFレジュメを選択（この科目に保存）</span>
           <input type="file" id="pdfInput" accept="application/pdf" class="hidden" onchange="handlePdfUpload(event)" />
         </label>
 
         <!-- 抽出テキスト確認・直接入力エリア -->
         <div>
-          <textarea id="materialText" rows="4" maxlength="10000" oninput="saveCurrentSlotData()" placeholder="PDFを選択するか、ノートを貼り付けるとこの科目スロットに自動保存されます（最大10,000字）。" class="w-full text-xs p-2.5 border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-indigo-500 select-text"></textarea>
+          <textarea id="materialText" rows="4" maxlength="10000" oninput="saveCurrentSlotData()" placeholder="PDFを選択するか、ノートを貼り付けるとこの科目スロットに自動保存されます（最大10,000字）。" class="surface-input w-full text-xs p-2.5 border border-slate-300 rounded-xl bg-white focus:outline-none select-text"></textarea>
           <div class="flex justify-between items-center text-[10px] text-slate-400 mt-1 px-1">
             <button onclick="clearCurrentSlot()" class="text-rose-500 underline">この枠をクリア</button>
             <span>自動保存済 ・ <span id="charCount">0</span> / 10,000字</span>
@@ -206,14 +275,14 @@
       </div>
 
       <!-- 過去のAI学習チューニング状況 -->
-      <div id="feedbackStatusBox" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600">
+      <div id="feedbackStatusBox" class="surface-card bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600">
         <p class="font-bold text-slate-700 mb-0.5">🤖 AIパーソナライズ学習状態</p>
         <p id="feedbackSummaryText">まだアンケート履歴がありません。初回プレイ後にあなた専用に最適化されます。</p>
       </div>
 
       <!-- クエスト開始ボタン -->
       <div class="pt-1">
-        <button id="generateBtn" onclick="startQuest()" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold py-4 rounded-2xl shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2 text-base">
+        <button id="generateBtn" onclick="startQuest()" class="theme-btn-primary w-full active:scale-[0.98] font-bold py-4 rounded-2xl shadow-lg transition flex items-center justify-center gap-2 text-base">
           <span>🚀 クエスト開始（4択問題を生成）</span>
         </button>
       </div>
@@ -221,7 +290,7 @@
 
     <!-- ==================== 2. ローディング画面 ==================== -->
     <section id="view-loading" class="hidden p-8 flex flex-col items-center justify-center text-center min-h-[65dvh]">
-      <div class="w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-6"></div>
+      <div class="w-16 h-16 border-4 border-slate-200 rounded-full animate-spin mb-6" style="border-top-color: var(--primary);"></div>
       <h2 class="text-lg font-bold text-slate-800 mb-2">AIが最適な問題を設計中...</h2>
       <p id="loadingSubText" class="text-xs text-slate-500 leading-relaxed max-w-xs">
         あなたの属性・科目の初期難易度・現在のモードに合わせて<br>最適な4択問題を生成しています。
@@ -232,16 +301,16 @@
     <section id="view-quiz" class="hidden p-4 flex flex-col justify-between min-h-[78dvh]">
       <div>
         <div class="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
-          <span>問題 <span id="qCurrentNum" class="text-indigo-600 text-base">1</span> / <span id="qTotalNum">6</span></span>
-          <span id="quizTimerBadge" class="bg-slate-100 px-2.5 py-0.5 rounded-full text-slate-600">電車モード</span>
+          <span>問題 <span id="qCurrentNum" class="text-base" style="color: var(--primary);">1</span> / <span id="qTotalNum">6</span></span>
+          <span id="quizTimerBadge" class="surface-card bg-slate-100 px-2.5 py-0.5 rounded-full text-slate-600">電車モード</span>
         </div>
         <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden mb-5">
-          <div id="quizProgressBar" class="bg-indigo-600 h-full transition-all duration-300" style="width: 16%"></div>
+          <div id="quizProgressBar" class="theme-progress-fill h-full transition-all duration-300" style="width: 16%"></div>
         </div>
 
-        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-4">
+        <div class="surface-card bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-4">
           <div class="flex items-center gap-1.5 mb-1.5">
-            <span id="quizSubjectBadge" class="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded">科目1</span>
+            <span id="quizSubjectBadge" class="theme-soft-box text-[10px] font-bold px-2 py-0.5 rounded">科目1</span>
             <span id="quizHandBadge" class="text-[10px] text-slate-400">右利きUI</span>
           </div>
           <p id="questionText" class="text-sm font-bold text-slate-800 leading-relaxed select-text">問題文がここに表示されます</p>
@@ -253,7 +322,7 @@
         </div>
       </div>
 
-      <!-- 選択肢＆次へボタン（利き手設定で配置が変化） -->
+      <!-- 選択肢＆次へボタン -->
       <div class="space-y-2.5 mt-4">
         <div id="optionsContainer" class="space-y-2"></div>
         <div id="nextBtnWrapper" class="flex justify-end pt-1">
@@ -264,23 +333,33 @@
       </div>
     </section>
 
-    <!-- ==================== 4. 結果・講評＆アンケート画面 ==================== -->
+    <!-- ==================== 4. 結果・講評＆XP獲得画面 ==================== -->
     <section id="view-result" class="hidden p-4 space-y-5">
-      <div class="bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-2xl p-5 text-center shadow-lg">
+      <div class="theme-header text-white rounded-2xl p-5 text-center shadow-lg">
         <div class="text-4xl mb-2">🎉</div>
         <h2 class="text-xl font-extrabold mb-1">スキマ時間クエスト達成！</h2>
-        <p class="text-xs text-indigo-100 mb-4">SNSに時間を溶かさず、自分の知識に変えました！</p>
-        <div class="bg-white/15 backdrop-blur rounded-xl p-3 flex justify-around">
+        <p class="text-xs text-white/85 mb-4">SNSに時間を溶かさず、自分の知識に変えました！</p>
+        <div class="bg-black/20 backdrop-blur rounded-xl p-3 flex justify-around">
           <div>
-            <p class="text-[11px] text-indigo-200">正答数</p>
+            <p class="text-[11px] text-white/75">正答数</p>
             <p class="text-2xl font-extrabold"><span id="scoreDisplay">0</span> <span class="text-sm font-normal">/ <span id="totalScoreDisplay">0</span>問</span></p>
           </div>
           <div class="border-l border-white/20"></div>
           <div>
-            <p class="text-[11px] text-indigo-200">学習モード</p>
-            <p class="text-lg font-extrabold pt-1"><span id="usedMinutesDisplay">電車20分</span></p>
+            <p class="text-[11px] text-white/75">獲得XP</p>
+            <p class="text-2xl font-extrabold text-amber-300">+<span id="gainedXpDisplay">0</span> <span class="text-xs font-normal">XP</span></p>
           </div>
         </div>
+        <p id="xpBonusNoteText" class="text-[11px] text-amber-200 font-bold mt-2.5"></p>
+      </div>
+
+      <!-- ランク昇格・上位%通知バナー -->
+      <div id="resultRankCard" class="surface-card bg-slate-50 border-2 border-amber-400/70 rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <p id="resultRankTitle" class="text-xs font-extrabold text-slate-800">現在のランク：ランクF（見習い乗客）</p>
+          <p id="resultTopPercentText" class="text-[11px] text-slate-600 mt-0.5">全ユーザー中の上位パーセントを集計中...</p>
+        </div>
+        <button onclick="openRankModal()" class="theme-btn-primary text-xs font-bold px-3 py-2 rounded-xl shrink-0">詳細を見る</button>
       </div>
 
       <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
@@ -288,7 +367,7 @@
         <p id="aiOverallComment" class="text-xs text-emerald-950 leading-relaxed"></p>
       </div>
 
-      <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 space-y-3">
+      <div class="surface-card bg-white border-2 border-slate-200 rounded-2xl p-4 space-y-3">
         <div>
           <h3 class="text-xs font-extrabold text-slate-800">📝 次回の問題精度を高めるワンタップ評価</h3>
           <p class="text-[11px] text-slate-500">回答すると次回の問題数や難易度が自動調整されます</p>
@@ -320,7 +399,7 @@
           </div>
         </div>
 
-        <button onclick="saveSurveyAndReturn()" class="w-full bg-indigo-600 text-white font-bold py-3.5 rounded-xl shadow active:scale-[0.98] transition text-sm">
+        <button onclick="saveSurveyAndReturn()" class="theme-btn-primary w-full font-bold py-3.5 rounded-xl shadow active:scale-[0.98] transition text-sm">
           評価を保存してホームへ戻る
         </button>
       </div>
@@ -329,17 +408,182 @@
   </main>
 
   <!-- 画面下端：バナー広告枠 -->
-  <footer class="fixed bottom-0 left-0 right-0 max-w-[440px] mx-auto bg-slate-100 border-t border-slate-300 px-3 py-2 z-20 flex items-center justify-between">
+  <footer class="surface-card fixed bottom-0 left-0 right-0 max-w-[440px] mx-auto bg-slate-100 border-t border-slate-300 px-3 py-2 z-20 flex items-center justify-between">
     <div class="flex items-center gap-2 overflow-hidden">
       <span class="bg-slate-400 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0">AD</span>
       <p id="adBannerText" class="text-[11px] text-slate-600 font-medium truncate">大学生向け資格講座・参考書バナー枠（AI原価相殺用）</p>
     </div>
-    <span class="text-[10px] text-indigo-600 font-bold shrink-0 ml-2">非表示(¥480)</span>
+    <span class="text-[10px] font-bold shrink-0 ml-2" style="color: var(--primary);">非表示(¥480)</span>
   </footer>
+
+  <!-- ==================== ユーザーメニュー1：ランク・達成状況モーダル ==================== -->
+  <div id="rankModal" class="hidden fixed inset-0 bg-black/65 z-50 flex items-end sm:items-center justify-center">
+    <div class="surface-card bg-white w-full max-w-[440px] rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[90dvh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+        <h2 class="font-extrabold text-base text-slate-800">🏅 あなたのランク・達成状況</h2>
+        <button onclick="closeRankModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold px-2">✕</button>
+      </div>
+
+      <!-- 現在のランクメインカード -->
+      <div class="bg-gradient-to-br from-slate-800 to-slate-950 text-white rounded-2xl p-4 space-y-3 shadow-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-[11px] text-slate-400">現在の称号・ランク</p>
+            <div class="flex items-baseline gap-2">
+              <span id="modalRankCode" class="text-3xl font-black text-amber-400">ランク F</span>
+              <span id="modalRankName" class="text-xs font-bold text-slate-200">見習い乗客</span>
+            </div>
+          </div>
+          <div class="text-right">
+            <span id="modalTopPercentBadge" class="inline-block bg-amber-400 text-slate-950 text-xs font-extrabold px-2.5 py-1 rounded-full">
+              上位 --%
+            </span>
+            <p class="text-[11px] text-slate-300 mt-1">累計 <span id="modalTotalXp" class="font-bold text-white">0</span> XP</p>
+          </div>
+        </div>
+
+        <!-- 次のランクまでのプログレスバー＆電車換算 -->
+        <div class="pt-2 border-t border-slate-700/80 space-y-1.5">
+          <div class="flex justify-between text-[11px]">
+            <span id="modalNextRankLabel" class="text-slate-300">次の「ランクE」まで</span>
+            <span id="modalRemainingXpText" class="font-bold text-emerald-400">あと 150 XP（通学電車 約3回分）</span>
+          </div>
+          <div class="w-full bg-slate-700 h-2.5 rounded-full overflow-hidden">
+            <div id="modalRankProgressBar" class="bg-emerald-400 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p id="modalNextUnlockHint" class="text-[10px] text-slate-400">
+            🎁 次のランク到達で「🌿 ミント・グリーン」テーマが解放されます
+          </p>
+        </div>
+      </div>
+
+      <!-- XP獲得ルール（適当連打防止の説明） -->
+      <div class="theme-soft-box border rounded-xl p-3 text-[11px] space-y-1">
+        <p class="font-bold">💡 XP獲得・ランクアップの仕組み</p>
+        <ul class="list-disc pl-4 space-y-0.5 opacity-90">
+          <li>1問正解ごとに <strong>+10 XP</strong> を獲得</li>
+          <li><strong>正答率80%以上</strong>でクリアすると <strong>XP 1.2倍ボーナス！</strong></li>
+          <li>※適当な連打を防ぐため、正答率50%未満の場合はXPが加算されません</li>
+        </ul>
+      </div>
+
+      <!-- 全9段階ランク一覧表 -->
+      <div>
+        <p class="text-xs font-bold text-slate-700 mb-2">📊 ランク階段＆解放テーマ一覧（じっくり育成型）</p>
+        <div id="rankTableContainer" class="space-y-1.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ユーザーメニュー2：テーマカラー着せ替えモーダル ==================== -->
+  <div id="themeModal" class="hidden fixed inset-0 bg-black/65 z-50 flex items-end sm:items-center justify-center">
+    <div class="surface-card bg-white w-full max-w-[440px] rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[90dvh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+        <h2 class="font-extrabold text-base text-slate-800">🎨 テーマカラー着せ替え</h2>
+        <button onclick="closeThemeModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold px-2">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-500 leading-relaxed">
+        ランクアップで解放されたテーマカラーにいつでも着せ替えできます。「ミッドナイト・ダーク（黒）」は初期状態から利用可能です。
+      </p>
+
+      <div id="themeGridContainer" class="grid grid-cols-1 gap-2.5"></div>
+
+      <button onclick="closeThemeModal()" class="theme-btn-primary w-full font-bold py-3 rounded-xl text-sm">完了</button>
+    </div>
+  </div>
+
+  <!-- ==================== ユーザーメニュー3：設定モーダル ==================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/65 z-50 flex items-end sm:items-center justify-center">
+    <div class="surface-card bg-white w-full max-w-[440px] rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[90dvh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+        <h2 class="font-extrabold text-base text-slate-800">⚙️ ユーザー・操作・API設定</h2>
+        <button onclick="closeSettings()" class="text-slate-400 hover:text-slate-600 text-xl font-bold px-2">✕</button>
+      </div>
+
+      <!-- APIキー設定 -->
+      <div class="theme-soft-box border p-3.5 rounded-xl space-y-2">
+        <label class="block text-xs font-bold">Google Gemini APIキー（端末内のみに保存）</label>
+        <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="surface-input w-full text-xs p-2.5 border rounded-lg bg-white select-text" />
+        <p class="text-[10px] opacity-80 leading-relaxed">
+          ※入力したキーはあなたの端末（localStorage）にのみ保存されます。
+        </p>
+      </div>
+
+      <!-- 利き手UI設定 -->
+      <div class="space-y-1.5">
+        <p class="text-xs font-bold text-slate-700">片手操作UI（吊り革・片手持ち最適化）</p>
+        <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+          <button type="button" onclick="setHandedness('right')" id="set-hand-right" class="py-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800">👉 右利きモード</button>
+          <button type="button" onclick="setHandedness('left')" id="set-hand-left" class="py-2.5 rounded-xl border border-slate-300 text-slate-600">👈 左利きモード</button>
+        </div>
+      </div>
+
+      <!-- プロフィール属性変更 -->
+      <div class="space-y-2 pt-1 border-t border-slate-200">
+        <p class="text-xs font-bold text-slate-700">プロフィール属性（AI出題最適化用）</p>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">学年</label>
+            <select id="setGradeInput" class="surface-input w-full text-xs p-2 border border-slate-300 rounded-lg bg-white">
+              <option value="大学1年">大学1年</option>
+              <option value="大学2年">大学2年</option>
+              <option value="大学3年">大学3年</option>
+              <option value="大学4年">大学4年</option>
+              <option value="大学院生">大学院生</option>
+              <option value="その他・社会人">その他・社会人</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">所属学部・学科</label>
+            <input type="text" id="setMajorInput" placeholder="例：経済学科" class="surface-input w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-500 mb-1">目指している資格・目標</label>
+          <input type="text" id="setGoalInput" placeholder="例：簿記2級、TOEIC" class="surface-input w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
+        </div>
+      </div>
+
+      <!-- 通学ルート設定 -->
+      <div class="space-y-2 pt-1 border-t border-slate-200">
+        <p class="text-xs font-bold text-slate-700">通学ルート・時間の登録（電車モード用）</p>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">自宅の最寄り駅</label>
+            <input type="text" id="homeStationInput" placeholder="例：大宮駅" class="surface-input w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">大学の最寄り駅</label>
+            <input type="text" id="univStationInput" placeholder="例：池袋駅" class="surface-input w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">通常の電車乗車時間（分）</label>
+            <input type="number" id="trainMinutesInput" min="5" max="180" value="25" class="surface-input w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">駅までの徒歩・乗換調整（分）</label>
+            <input type="number" id="walkMinutesInput" min="0" max="60" value="5" class="surface-input w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-between items-center pt-1">
+        <button type="button" onclick="openTermsModal()" class="text-[11px] text-slate-500 underline">利用規約を確認する</button>
+        <span class="text-[10px] text-emerald-600 font-bold">✓ 利用規約同意済</span>
+      </div>
+
+      <button onclick="saveSettings()" class="theme-btn-primary w-full font-bold py-3.5 rounded-xl shadow active:scale-[0.98] transition text-sm">
+        設定を保存する
+      </button>
+    </div>
+  </div>
 
   <!-- ==================== 初回属性設定 ＆ 利用規約同意モーダル ==================== -->
   <div id="onboardingModal" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-[410px] rounded-3xl p-5 space-y-4 max-h-[92dvh] overflow-y-auto shadow-2xl">
+    <div class="bg-white w-full max-w-[410px] rounded-3xl p-5 space-y-4 max-h-[92dvh] overflow-y-auto shadow-2xl text-slate-800">
       <div class="text-center border-b pb-3">
         <div class="text-3xl mb-1">🚃✨</div>
         <h2 class="font-extrabold text-lg text-slate-800">TrainQuestへようこそ！</h2>
@@ -378,7 +622,6 @@
         </div>
       </div>
 
-      <!-- 利用規約ボックス -->
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
         <div class="flex justify-between items-center">
           <span class="text-xs font-bold text-slate-700">📜 利用規約・プライバシーポリシー</span>
@@ -401,97 +644,9 @@
     </div>
   </div>
 
-  <!-- ==================== 設定モーダル ==================== -->
-  <div id="settingsModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center">
-    <div class="bg-white w-full max-w-[440px] rounded-t-3xl sm:rounded-2xl p-5 space-y-4 max-h-[90dvh] overflow-y-auto">
-      <div class="flex justify-between items-center border-b pb-3">
-        <h2 class="font-extrabold text-base text-slate-800">⚙️ ユーザー・操作・API設定</h2>
-        <button onclick="closeSettings()" class="text-slate-400 hover:text-slate-600 text-xl font-bold px-2">✕</button>
-      </div>
-
-      <!-- APIキー設定 -->
-      <div class="bg-indigo-50 p-3.5 rounded-xl space-y-2">
-        <label class="block text-xs font-bold text-indigo-950">Google Gemini APIキー（端末内のみに保存）</label>
-        <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full text-xs p-2.5 border border-indigo-200 rounded-lg bg-white select-text" />
-        <p class="text-[10px] text-indigo-700 leading-relaxed">
-          ※入力したキーはあなたの端末（localStorage）にのみ保存され、外部サーバーには一切送信されません。
-        </p>
-      </div>
-
-      <!-- 利き手UI設定 -->
-      <div class="space-y-1.5">
-        <p class="text-xs font-bold text-slate-700">片手操作UI（吊り革・片手持ち最適化）</p>
-        <div class="grid grid-cols-2 gap-2 text-xs font-bold">
-          <button type="button" onclick="setHandedness('right')" id="set-hand-right" class="py-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800">👉 右利きモード</button>
-          <button type="button" onclick="setHandedness('left')" id="set-hand-left" class="py-2.5 rounded-xl border border-slate-300 text-slate-600">👈 左利きモード</button>
-        </div>
-      </div>
-
-      <!-- プロフィール属性変更 -->
-      <div class="space-y-2 pt-1 border-t">
-        <p class="text-xs font-bold text-slate-700">プロフィール属性（AI出題最適化用）</p>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[10px] text-slate-500 mb-1">学年</label>
-            <select id="setGradeInput" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white">
-              <option value="大学1年">大学1年</option>
-              <option value="大学2年">大学2年</option>
-              <option value="大学3年">大学3年</option>
-              <option value="大学4年">大学4年</option>
-              <option value="大学院生">大学院生</option>
-              <option value="その他・社会人">その他・社会人</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[10px] text-slate-500 mb-1">所属学部・学科</label>
-            <input type="text" id="setMajorInput" placeholder="例：経済学科" class="w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
-          </div>
-        </div>
-        <div>
-          <label class="block text-[10px] text-slate-500 mb-1">目指している資格・目標</label>
-          <input type="text" id="setGoalInput" placeholder="例：簿記2級、TOEIC" class="w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
-        </div>
-      </div>
-
-      <!-- 通学ルート設定 -->
-      <div class="space-y-2 pt-1 border-t">
-        <p class="text-xs font-bold text-slate-700">通学ルート・時間の登録（電車モード用）</p>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[10px] text-slate-500 mb-1">自宅の最寄り駅</label>
-            <input type="text" id="homeStationInput" placeholder="例：大宮駅" class="w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
-          </div>
-          <div>
-            <label class="block text-[10px] text-slate-500 mb-1">大学の最寄り駅</label>
-            <input type="text" id="univStationInput" placeholder="例：池袋駅" class="w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[10px] text-slate-500 mb-1">通常の電車乗車時間（分）</label>
-            <input type="number" id="trainMinutesInput" min="5" max="180" value="25" class="w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
-          </div>
-          <div>
-            <label class="block text-[10px] text-slate-500 mb-1">駅までの徒歩・乗換調整（分）</label>
-            <input type="number" id="walkMinutesInput" min="0" max="60" value="5" class="w-full text-xs p-2 border border-slate-300 rounded-lg select-text" />
-          </div>
-        </div>
-      </div>
-
-      <div class="flex justify-between items-center pt-1">
-        <button type="button" onclick="openTermsModal()" class="text-[11px] text-slate-500 underline">利用規約を確認する</button>
-        <span class="text-[10px] text-emerald-600 font-bold">✓ 利用規約同意済</span>
-      </div>
-
-      <button onclick="saveSettings()" class="w-full bg-indigo-600 text-white font-bold py-3.5 rounded-xl shadow active:scale-[0.98] transition text-sm">
-        設定を保存する
-      </button>
-    </div>
-  </div>
-
   <!-- ==================== 利用規約全文モーダル ==================== -->
   <div id="termsModal" class="hidden fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-[400px] rounded-2xl p-5 space-y-3 max-h-[85dvh] flex flex-col">
+    <div class="bg-white w-full max-w-[400px] rounded-2xl p-5 space-y-3 max-h-[85dvh] flex flex-col text-slate-800">
       <div class="flex justify-between items-center border-b pb-2">
         <h3 class="font-extrabold text-sm text-slate-800">📜 利用規約・プライバシーポリシー</h3>
         <button onclick="closeTermsModal()" class="text-slate-400 font-bold text-lg px-2">✕</button>
@@ -514,21 +669,73 @@
 <script>
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-  // Googleスプレッドシート集計用 ウェブアプリURL（デプロイ済み）
+  // Googleスプレッドシート集計用 ウェブアプリURL
   const GAS_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbxeFnCOF-8IjWVhkuEj7C4UzBBMDsLobNbufx5KXngZASBLMcT_Wjct8O0P0hOrsaxU8Q/exec';
 
-  // スプレッドシートへ匿名集計データを送信する関数
-  function sendAnalyticsToSheet(payload) {
-    if (!GAS_ENDPOINT_URL) return;
-    fetch(GAS_ENDPOINT_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify(payload)
-    }).catch(err => console.warn('Analytics send skipped:', err));
+  // ランク定義（F → SSS：10倍XPスケール・じっくり育成型）
+  const RANK_TIERS = [
+    { code: 'F',   name: '見習い乗客',           minXp: 0,    unlockThemeId: 'indigo',  unlockLabel: 'インディゴ / ブラック（初期解放）' },
+    { code: 'E',   name: '各駅停車',             minXp: 150,  unlockThemeId: 'emerald', unlockLabel: '🌿 ミント・グリーン' },
+    { code: 'D',   name: '準急ランナー',         minXp: 400,  unlockThemeId: 'amber',   unlockLabel: '☀️ サンセット・アンバー' },
+    { code: 'C',   name: '急行マスター',         minXp: 800,  unlockThemeId: 'cyan',    unlockLabel: '🌊 オーシャン・シアン' },
+    { code: 'B',   name: '快速エキスパート',     minXp: 1400, unlockThemeId: 'pink',    unlockLabel: '🌸 サクラ・ブロッサム' },
+    { code: 'A',   name: '特急エース',           minXp: 2200, unlockThemeId: 'purple',  unlockLabel: '👑 ロイヤル・パープル' },
+    { code: 'S',   name: '新幹線マイスター',     minXp: 3300, unlockThemeId: 'crimson', unlockLabel: '🔥 クリムゾン・レッド' },
+    { code: 'SS',  name: 'リニア・プロフェッサー', minXp: 4800, unlockThemeId: 'silver', unlockLabel: '💎 プラチナ・シルバー' },
+    { code: 'SSS', name: '伝説の通学王',         minXp: 7000, unlockThemeId: 'gold',    unlockLabel: '✨ シャンパン・ゴールド' }
+  ];
+
+  // テーマカラー定義（黒は初期解放）
+  const THEMES = [
+    { id: 'indigo',  name: 'トレイン・インディゴ', reqRank: 'F',   icon: '🚃', swatch: '#4f46e5', primary: '#4f46e5', hover: '#4338ca', light: '#eef2ff', border: '#c7d2fe', text: '#3730a3', isDark: false },
+    { id: 'dark',    name: 'ミッドナイト・ダーク（省電力黒）', reqRank: 'F', icon: '🌙', swatch: '#0f172a', primary: '#334155', hover: '#1e293b', light: '#1e293b', border: '#475569', text: '#f1f5f9', isDark: true },
+    { id: 'emerald', name: 'ミント・グリーン',     reqRank: 'E',   icon: '🌿', swatch: '#059669', primary: '#059669', hover: '#047857', light: '#ecfdf5', border: '#a7f3d0', text: '#065f46', isDark: false },
+    { id: 'amber',   name: 'サンセット・アンバー', reqRank: 'D',   icon: '☀️', swatch: '#d97706', primary: '#d97706', hover: '#b45309', light: '#fffbeb', border: '#fde68a', text: '#92400e', isDark: false },
+    { id: 'cyan',    name: 'オーシャン・シアン',   reqRank: 'C',   icon: '🌊', swatch: '#0284c7', primary: '#0284c7', hover: '#0369a1', light: '#f0f9ff', border: '#bae6fd', text: '#075985', isDark: false },
+    { id: 'pink',    name: 'サクラ・ブロッサム',   reqRank: 'B',   icon: '🌸', swatch: '#db2777', primary: '#db2777', hover: '#be185d', light: '#fdf2f8', border: '#fbcfe8', text: '#9d174d', isDark: false },
+    { id: 'purple',  name: 'ロイヤル・パープル',   reqRank: 'A',   icon: '👑', swatch: '#7c3aed', primary: '#7c3aed', hover: '#6d28d9', light: '#f5f3ff', border: '#ddd6fe', text: '#5b21b6', isDark: false },
+    { id: 'crimson', name: 'クリムゾン・レッド',   reqRank: 'S',   icon: '🔥', swatch: '#dc2626', primary: '#dc2626', hover: '#b91c1c', light: '#fef2f2', border: '#fecaca', text: '#991b1b', isDark: false },
+    { id: 'silver',  name: 'プラチナ・シルバー',   reqRank: 'SS',  icon: '💎', swatch: '#475569', primary: '#475569', hover: '#334155', light: '#f8fafc', border: '#cbd5e1', text: '#1e293b', isDark: false },
+    { id: 'gold',    name: 'シャンパン・ゴールド', reqRank: 'SSS', icon: '✨', swatch: '#b45309', primary: '#b45309', hover: '#92400e', light: '#fefce8', border: '#fef08a', text: '#713f12', isDark: false }
+  ];
+
+  // スプレッドシートへ匿名集計データを送信し、上位%を取得する関数
+  async function sendAnalyticsToSheet(payload) {
+    if (!GAS_ENDPOINT_URL) return null;
+    try {
+      const res = await fetch(GAS_ENDPOINT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && typeof json.topPercent === 'number') {
+          state.topPercent = json.topPercent;
+          saveState();
+          return json.topPercent;
+        }
+      }
+    } catch (err) {
+      console.warn('Analytics send fallback:', err);
+    }
+    return null;
   }
 
-  // 初期5科目スロット生成ヘルパー
+  // ローカルでの上位%推定フォールバック（オフライン時やCORS制限時用）
+  function estimateLocalTopPercent(xp) {
+    if (xp >= 7000) return 0.5;
+    if (xp >= 4800) return 1.8;
+    if (xp >= 3300) return 4.5;
+    if (xp >= 2200) return 9.0;
+    if (xp >= 1400) return 16.0;
+    if (xp >= 800)  return 26.0;
+    if (xp >= 400)  return 40.0;
+    if (xp >= 150)  return 58.0;
+    if (xp > 0)     return 75.0;
+    return 95.0;
+  }
+
   function createDefaultSlots() {
     return [
       { title: '科目1（講義レジュメ）', difficulty: 'normal', text: '' },
@@ -539,13 +746,14 @@
     ];
   }
 
+  function generateUserId() {
+    return 'usr_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36).slice(-4);
+  }
+
   let state = {
+    userId: generateUserId(),
     termsAgreed: false,
-    profile: {
-      grade: '大学2年',
-      major: '',
-      goal: ''
-    },
+    profile: { grade: '大学2年', major: '', goal: '' },
     handedness: 'right',
     appMode: 'train',
     manualCount: 5,
@@ -560,17 +768,17 @@
     slots: createDefaultSlots(),
     streak: 0,
     lastCompletedDate: '',
+    totalXp: 0,
+    topPercent: null,
+    activeTheme: 'indigo',
     feedbackHistory: [],
     currentQuiz: null,
-    surveyDraft: {
-      volume: 'ちょうどいい',
-      difficulty: 'ちょうどいい',
-      accuracy: '正確で適していた'
-    }
+    surveyDraft: { volume: 'ちょうどいい', difficulty: 'ちょうどいい', accuracy: '正確で適していた' }
   };
 
   window.addEventListener('DOMContentLoaded', () => {
     loadState();
+    applyTheme(state.activeTheme || 'indigo');
     if (!state.termsAgreed) {
       document.getElementById('onboardingModal').classList.remove('hidden');
     }
@@ -580,24 +788,198 @@
   });
 
   function loadState() {
-    const saved = localStorage.getItem('trainquest_state_v2');
+    const saved = localStorage.getItem('trainquest_state_v3') || localStorage.getItem('trainquest_state_v2');
     if (saved) {
       const parsed = JSON.parse(saved);
       state = { ...state, ...parsed };
-      if (!state.slots || state.slots.length !== 5) {
-        state.slots = createDefaultSlots();
-      }
-    } else {
-      const oldSaved = localStorage.getItem('trainquest_state_v1');
-      if (oldSaved) {
-        const oldParsed = JSON.parse(oldSaved);
-        state = { ...state, ...oldParsed };
-      }
+      if (!state.userId) state.userId = generateUserId();
+      if (!state.slots || state.slots.length !== 5) state.slots = createDefaultSlots();
+      if (typeof state.totalXp !== 'number') state.totalXp = 0;
     }
   }
 
   function saveState() {
-    localStorage.setItem('trainquest_state_v2', JSON.stringify(state));
+    localStorage.setItem('trainquest_state_v3', JSON.stringify(state));
+  }
+
+  // ==================== ランク計算ヘルパー ====================
+  function getCurrentRankInfo(xp) {
+    let currentIdx = 0;
+    for (let i = 0; i < RANK_TIERS.length; i++) {
+      if (xp >= RANK_TIERS[i].minXp) {
+        currentIdx = i;
+      }
+    }
+    const current = RANK_TIERS[currentIdx];
+    const next = currentIdx + 1 < RANK_TIERS.length ? RANK_TIERS[currentIdx + 1] : null;
+    return { current, next, index: currentIdx };
+  }
+
+  function isThemeUnlocked(reqRankCode) {
+    const reqTier = RANK_TIERS.find(t => t.code === reqRankCode);
+    if (!reqTier) return true;
+    return state.totalXp >= reqTier.minXp;
+  }
+
+  // ==================== テーマカラー適用 ====================
+  function applyTheme(themeId) {
+    const theme = THEMES.find(t => t.id === themeId) || THEMES[0];
+    if (!isThemeUnlocked(theme.reqRank)) {
+      state.activeTheme = 'indigo';
+      return applyTheme('indigo');
+    }
+    state.activeTheme = theme.id;
+    const root = document.documentElement;
+    root.style.setProperty('--primary', theme.primary);
+    root.style.setProperty('--primary-hover', theme.hover);
+    root.style.setProperty('--primary-light', theme.light);
+    root.style.setProperty('--primary-border', theme.border);
+    root.style.setProperty('--primary-text', theme.text);
+
+    if (theme.isDark) {
+      document.body.classList.add('dark-theme');
+    } else {
+      document.body.classList.remove('dark-theme');
+    }
+    saveState();
+  }
+
+  // ==================== ユーザーメニュー開閉 ====================
+  function toggleUserMenu(e) {
+    e.stopPropagation();
+    const menu = document.getElementById('userDropdownMenu');
+    menu.classList.toggle('hidden');
+  }
+
+  function closeUserMenu() {
+    document.getElementById('userDropdownMenu').classList.add('hidden');
+  }
+
+  // ==================== ランクモーダル描画 ====================
+  function openRankModal() {
+    closeUserMenu();
+    const { current, next, index } = getCurrentRankInfo(state.totalXp);
+    const topPct = state.topPercent !== null ? state.topPercent : estimateLocalTopPercent(state.totalXp);
+
+    document.getElementById('modalRankCode').textContent = `ランク ${current.code}`;
+    document.getElementById('modalRankName').textContent = current.name;
+    document.getElementById('modalTopPercentBadge').textContent = current.code === 'SSS'
+      ? `SSS（上位 ${topPct}%！）`
+      : `全ユーザーの上位 ${topPct}%`;
+    document.getElementById('modalTotalXp').textContent = state.totalXp.toLocaleString();
+
+    // 1回の通学電車あたりの目安XP（1問10XP × 目安問題数）
+    const available = Math.max(5, Number(state.trainMinutes) + Number(state.delayMinutes) - Number(state.walkMinutes));
+    const avgCount = Math.max(3, Math.min(12, Math.round(available / 3.2)));
+    const xpPerRide = avgCount * 10;
+
+    if (next) {
+      const remainXp = next.minXp - state.totalXp;
+      const ridesNeeded = Math.max(1, Math.ceil(remainXp / xpPerRide));
+      const span = next.minXp - current.minXp;
+      const progress = Math.min(100, Math.max(0, Math.round(((state.totalXp - current.minXp) / span) * 100)));
+
+      document.getElementById('modalNextRankLabel').textContent = `次の「ランク${next.code}」まで`;
+      document.getElementById('modalRemainingXpText').textContent = `あと ${remainXp.toLocaleString()} XP（通学電車 約${ridesNeeded}回分）`;
+      document.getElementById('modalRankProgressBar').style.width = `${progress}%`;
+      document.getElementById('modalNextUnlockHint').textContent = `🎁 次のランク到達で「${next.unlockLabel}」が解放されます`;
+    } else {
+      document.getElementById('modalNextRankLabel').textContent = '最高ランク到達済み！';
+      document.getElementById('modalRemainingXpText').textContent = '全ランク制覇達成 👑';
+      document.getElementById('modalRankProgressBar').style.width = '100%';
+      document.getElementById('modalNextUnlockHint').textContent = '✨ すべてのテーマカラーが解放されています！';
+    }
+
+    // ランク階段一覧の生成
+    const tableEl = document.getElementById('rankTableContainer');
+    tableEl.innerHTML = '';
+    RANK_TIERS.forEach((tier, i) => {
+      const reached = state.totalXp >= tier.minXp;
+      const isCurrent = i === index;
+      const div = document.createElement('div');
+      div.className = `flex items-center justify-between p-2.5 rounded-xl border text-xs ${
+        isCurrent
+          ? 'border-amber-400 bg-amber-50/90 text-slate-900 font-bold'
+          : reached
+            ? 'surface-card border-slate-200 bg-slate-50 text-slate-700'
+            : 'surface-card border-slate-200 opacity-55 text-slate-500'
+      }`;
+      div.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="w-9 text-center font-black ${isCurrent ? 'text-amber-600' : ''}">${tier.code}</span>
+          <div>
+            <p class="font-bold leading-tight">${tier.name} ${isCurrent ? '<span class="text-[10px] bg-amber-500 text-white px-1.5 py-0.5 rounded ml-1">現在</span>' : ''}</p>
+            <p class="text-[10px] opacity-80">特典: ${tier.unlockLabel}</p>
+          </div>
+        </div>
+        <span class="text-[11px] font-bold shrink-0">${tier.minXp.toLocaleString()} XP〜</span>
+      `;
+      tableEl.appendChild(div);
+    });
+
+    document.getElementById('rankModal').classList.remove('hidden');
+  }
+
+  function closeRankModal() {
+    document.getElementById('rankModal').classList.add('hidden');
+  }
+
+  // ==================== テーマカラーモーダル描画 ====================
+  function openThemeModal() {
+    closeUserMenu();
+    const grid = document.getElementById('themeGridContainer');
+    grid.innerHTML = '';
+
+    THEMES.forEach(theme => {
+      const unlocked = isThemeUnlocked(theme.reqRank);
+      const isSelected = state.activeTheme === theme.id;
+      const reqTier = RANK_TIERS.find(t => t.code === theme.reqRank);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `w-full p-3 rounded-xl border-2 flex items-center justify-between transition text-left ${
+        isSelected
+          ? 'border-amber-500 bg-amber-50/40'
+          : unlocked
+            ? 'surface-card border-slate-200 hover:border-slate-400'
+            : 'surface-card border-slate-200 opacity-60'
+      }`;
+
+      btn.innerHTML = `
+        <div class="flex items-center gap-3">
+          <span class="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm shadow-sm shrink-0" style="background-color: ${theme.swatch};">
+            ${theme.icon}
+          </span>
+          <div>
+            <p class="text-xs font-extrabold text-slate-800">${theme.name}</p>
+            <p class="text-[10px] text-slate-500">
+              ${unlocked ? '✅ 解放済み・使用可能' : `🔒 ランク${theme.reqRank}（${reqTier.minXp.toLocaleString()} XP）で解放`}
+            </p>
+          </div>
+        </div>
+        <span class="text-xs font-bold ${isSelected ? 'text-amber-600' : unlocked ? 'text-slate-500' : 'text-slate-400'}">
+          ${isSelected ? '適用中 ✓' : unlocked ? '選択する' : '未解放'}
+        </span>
+      `;
+
+      btn.onclick = () => {
+        if (!unlocked) {
+          alert(`このテーマは「ランク${theme.reqRank}（累計 ${reqTier.minXp.toLocaleString()} XP）」に到達すると解放されます！`);
+          return;
+        }
+        applyTheme(theme.id);
+        updateUI();
+        openThemeModal();
+      };
+
+      grid.appendChild(btn);
+    });
+
+    document.getElementById('themeModal').classList.remove('hidden');
+  }
+
+  function closeThemeModal() {
+    document.getElementById('themeModal').classList.add('hidden');
   }
 
   // ==================== 初回オンボーディング ＆ 利用規約 ====================
@@ -623,12 +1005,14 @@
     state.termsAgreed = true;
     saveState();
 
-    // Googleスプレッドシートへ初回属性データを送信
     sendAnalyticsToSheet({
+      userId: state.userId,
       eventType: '初回登録',
       grade: state.profile.grade,
       major: state.profile.major,
-      goal: state.profile.goal
+      goal: state.profile.goal,
+      totalXp: 0,
+      rank: 'F'
     });
 
     document.getElementById('onboardingModal').classList.add('hidden');
@@ -661,10 +1045,10 @@
 
     const isTrain = state.appMode === 'train';
     document.getElementById('mode-btn-train').className = isTrain
-      ? 'py-2 rounded-lg bg-white text-indigo-700 shadow-sm transition flex items-center justify-center gap-1.5'
+      ? 'py-2 rounded-lg bg-white shadow-sm transition flex items-center justify-center gap-1.5 font-bold'
       : 'py-2 rounded-lg text-slate-600 transition flex items-center justify-center gap-1.5';
     document.getElementById('mode-btn-normal').className = !isTrain
-      ? 'py-2 rounded-lg bg-white text-indigo-700 shadow-sm transition flex items-center justify-center gap-1.5'
+      ? 'py-2 rounded-lg bg-white shadow-sm transition flex items-center justify-center gap-1.5 font-bold'
       : 'py-2 rounded-lg text-slate-600 transition flex items-center justify-center gap-1.5';
 
     document.getElementById('trainModeCard').classList.toggle('hidden', !isTrain);
@@ -697,9 +1081,13 @@
 
     ['low', 'medium', 'high'].forEach(f => {
       const btn = document.getElementById(`fatigue-${f}`);
-      btn.className = state.fatigue === f
-        ? 'fatigue-btn border-2 border-indigo-600 bg-indigo-50 rounded-xl p-2.5 text-center transition'
-        : 'fatigue-btn border-2 border-slate-200 rounded-xl p-2.5 text-center transition';
+      if (state.fatigue === f) {
+        btn.className = 'fatigue-btn theme-soft-box border-2 rounded-xl p-2.5 text-center transition';
+        btn.style.borderColor = 'var(--primary)';
+      } else {
+        btn.className = 'fatigue-btn surface-card border-2 border-slate-200 rounded-xl p-2.5 text-center transition';
+        btn.style.borderColor = '';
+      }
     });
 
     state.slots.forEach((slot, idx) => {
@@ -707,9 +1095,11 @@
       const shortName = (slot.title || `科目${idx + 1}`).slice(0, 6);
       const hasDataMark = slot.text.trim().length > 0 ? '●' : '';
       tab.textContent = `${hasDataMark}${shortName}`;
-      tab.className = state.activeSlot === idx
-        ? 'slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white truncate shadow-sm'
-        : 'slot-tab py-1.5 px-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-600 truncate';
+      if (state.activeSlot === idx) {
+        tab.className = 'slot-tab theme-btn-primary py-1.5 px-1 rounded-lg text-[11px] font-bold truncate shadow-sm';
+      } else {
+        tab.className = 'slot-tab surface-card py-1.5 px-1 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-600 truncate';
+      }
     });
 
     const fbText = document.getElementById('feedbackSummaryText');
@@ -720,29 +1110,10 @@
   }
 
   // ==================== モード・遅延・疲労度 ====================
-  function setAppMode(mode) {
-    state.appMode = mode;
-    saveState();
-    updateUI();
-  }
-
-  function setManualCount(count) {
-    state.manualCount = count;
-    saveState();
-    updateUI();
-  }
-
-  function setDelay(mins) {
-    state.delayMinutes = mins;
-    saveState();
-    updateUI();
-  }
-
-  function setFatigue(level) {
-    state.fatigue = level;
-    saveState();
-    updateUI();
-  }
+  function setAppMode(mode) { state.appMode = mode; saveState(); updateUI(); }
+  function setManualCount(count) { state.manualCount = count; saveState(); updateUI(); }
+  function setDelay(mins) { state.delayMinutes = mins; saveState(); updateUI(); }
+  function setFatigue(level) { state.fatigue = level; saveState(); updateUI(); }
 
   // ==================== 5科目スロット管理 ====================
   function selectSlot(index) {
@@ -798,7 +1169,6 @@
   async function handlePdfUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
-
     const statusEl = document.getElementById('pdfStatusText');
     statusEl.textContent = '⏳ PDFから文字を抽出中...';
 
@@ -806,7 +1176,6 @@
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       let extractedText = '';
-
       const maxPages = Math.min(pdf.numPages, 20);
       for (let i = 1; i <= maxPages; i++) {
         const page = await pdf.getPage(i);
@@ -825,9 +1194,7 @@
 
       const cleanName = file.name.replace(/\.pdf$/i, '');
       const titleInput = document.getElementById('slotTitleInput');
-      if (titleInput.value.startsWith('科目')) {
-        titleInput.value = cleanName.slice(0, 15);
-      }
+      if (titleInput.value.startsWith('科目')) titleInput.value = cleanName.slice(0, 15);
 
       document.getElementById('materialText').value = extractedText;
       statusEl.textContent = `✅ ${file.name}（${maxPages}ページ分）を自動保存完了`;
@@ -851,6 +1218,7 @@
   }
 
   function openSettings() {
+    closeUserMenu();
     document.getElementById('apiKeyInput').value = state.apiKey;
     setHandedness(state.handedness);
     document.getElementById('setGradeInput').value = state.profile.grade || '大学2年';
@@ -863,9 +1231,7 @@
     document.getElementById('settingsModal').classList.remove('hidden');
   }
 
-  function closeSettings() {
-    document.getElementById('settingsModal').classList.add('hidden');
-  }
+  function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
 
   function saveSettings() {
     state.apiKey = document.getElementById('apiKeyInput').value.trim();
@@ -906,7 +1272,7 @@
   // ==================== Gemini API呼び出し ====================
   async function startQuest() {
     if (!state.apiKey) {
-      alert('右上の歯車アイコンから「Google Gemini APIキー」を設定してください。');
+      alert('右上のユーザーアイコン ＞「設定」からGoogle Gemini APIキーを設定してください。');
       openSettings();
       return;
     }
@@ -1016,9 +1382,7 @@ ${material}
         }
       }
 
-      if (!data) {
-        throw new Error(lastError);
-      }
+      if (!data) throw new Error(lastError);
 
       const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) throw new Error('AIからの応答が空でした。');
@@ -1048,7 +1412,7 @@ ${material}
     }
   }
 
-  // ==================== クイズ画面描画（利き手UI対応） ====================
+  // ==================== クイズ画面描画 ====================
   function renderCurrentQuestion() {
     const qState = state.currentQuiz;
     const total = qState.questions.length;
@@ -1078,9 +1442,9 @@ ${material}
     item.options.forEach((optText, optIdx) => {
       const btn = document.createElement('button');
       const flexDir = isLeft ? 'flex-row' : 'flex-row-reverse justify-between';
-      btn.className = `option-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.99] transition flex items-center gap-3 ${flexDir}`;
+      btn.className = `option-btn surface-card w-full text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.99] transition flex items-center gap-3 ${flexDir}`;
       btn.innerHTML = `
-        <span class="w-7 h-7 rounded-full bg-indigo-50 text-indigo-700 font-extrabold text-xs flex items-center justify-center shrink-0">${labels[optIdx]}</span>
+        <span class="theme-soft-box w-7 h-7 rounded-full font-extrabold text-xs flex items-center justify-center shrink-0">${labels[optIdx]}</span>
         <span class="text-xs font-bold text-slate-800 leading-snug select-text flex-1">${escapeHtml(optText)}</span>
       `;
       btn.onclick = () => handleAnswer(optIdx);
@@ -1095,19 +1459,17 @@ ${material}
     const isLeft = state.handedness === 'left';
     const flexDir = isLeft ? 'flex-row' : 'flex-row-reverse justify-between';
 
-    if (isCorrect) {
-      qState.score += 1;
-    }
+    if (isCorrect) qState.score += 1;
 
     const buttons = document.querySelectorAll('.option-btn');
     buttons.forEach((btn, idx) => {
       btn.disabled = true;
       if (idx === item.answerIndex) {
-        btn.className = `option-btn w-full text-left p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 flex items-center gap-3 ${flexDir}`;
+        btn.className = `option-btn w-full text-left p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-slate-900 flex items-center gap-3 ${flexDir}`;
       } else if (idx === selectedIndex && !isCorrect) {
-        btn.className = `option-btn w-full text-left p-3.5 rounded-xl border-2 border-rose-500 bg-rose-50 flex items-center gap-3 ${flexDir}`;
+        btn.className = `option-btn w-full text-left p-3.5 rounded-xl border-2 border-rose-500 bg-rose-50 text-slate-900 flex items-center gap-3 ${flexDir}`;
       } else {
-        btn.className = `option-btn w-full text-left p-3.5 rounded-xl border border-slate-200 bg-slate-50 opacity-60 flex items-center gap-3 ${flexDir}`;
+        btn.className = `option-btn surface-card w-full text-left p-3.5 rounded-xl border border-slate-200 bg-slate-50 opacity-60 flex items-center gap-3 ${flexDir}`;
       }
     });
 
@@ -1146,23 +1508,52 @@ ${material}
     }
   }
 
-  function finishQuest() {
+  // ==================== クエスト完了・XP計算（10倍スケール＆連打防止） ====================
+  async function finishQuest() {
     const qState = state.currentQuiz;
     const total = qState.questions.length;
     const score = qState.score;
     const rate = Math.round((score / total) * 100);
 
+    const prevRank = getCurrentRankInfo(state.totalXp).current;
+
+    // XP計算ロジック（10倍スケール）
+    // 1. 正答率50%未満は適当連打防止のため 0 XP
+    // 2. 1問正解 = 10 XP
+    // 3. 正答率80%以上で 1.2倍ボーナス
+    let gainedXp = 0;
+    let bonusMessage = '';
+
+    if (rate < 50) {
+      gainedXp = 0;
+      bonusMessage = '※正答率50%未満のため今回はXP加算なし（しっかり読んで再挑戦しよう！）';
+    } else {
+      const baseXp = score * 10;
+      if (rate >= 80) {
+        gainedXp = Math.round(baseXp * 1.2);
+        bonusMessage = `🔥 高正答率ボーナス（1.2倍）適用！基本${baseXp}XP ➔ ${gainedXp}XP`;
+      } else {
+        gainedXp = baseXp;
+        bonusMessage = `1問正解 10XP × ${score}問正解（正答率80%以上で1.2倍ボーナス！）`;
+      }
+    }
+
+    state.totalXp += gainedXp;
+    const newRankInfo = getCurrentRankInfo(state.totalXp);
+    const rankedUp = newRankInfo.current.code !== prevRank.code;
+
     document.getElementById('scoreDisplay').textContent = score;
     document.getElementById('totalScoreDisplay').textContent = total;
-    document.getElementById('usedMinutesDisplay').textContent = qState.modeLabel;
+    document.getElementById('gainedXpDisplay').textContent = gainedXp;
+    document.getElementById('xpBonusNoteText').textContent = bonusMessage;
 
     let comment = '';
     if (rate >= 80) {
-      comment = `正答率${rate}%！素晴らしい集中力です。「${qState.subjectTitle}」の理解がしっかり定着していますね。スキマ時間を完全に自分の武器に変えました！`;
+      comment = `正答率${rate}%！素晴らしい集中力です。「${qState.subjectTitle}」の理解がしっかり定着していますね。高正答率ボーナスも獲得しました！`;
     } else if (rate >= 50) {
       comment = `正答率${rate}%！移動やスキマ時間でこれだけ解ければ十分合格点です。間違えた問題の解説を確認したことで、記憶の定着率（テスト効果）が大きく高まっています。`;
     } else {
-      comment = `正答率${rate}%！SNSに時間を流さず最後まで解き切ったこと自体が大きな前進です。「間違えた箇所＝試験前に気づけてラッキーな箇所」なので、また同じ科目スロットから復習しましょう！`;
+      comment = `正答率${rate}%！今回は少し難しかったかもしれません。解説をしっかり読んでから同じ科目スロットでリベンジすると、次は大きく正答率が伸びます！`;
     }
     document.getElementById('aiOverallComment').textContent = comment;
 
@@ -1172,8 +1563,23 @@ ${material}
       state.lastCompletedDate = today;
     }
 
-    // Googleスプレッドシートへ学習完了・傾向データを送信
-    sendAnalyticsToSheet({
+    // 結果画面のランク表示を先にローカル推定値で更新
+    const localTop = estimateLocalTopPercent(state.totalXp);
+    const displayTop = state.topPercent !== null ? state.topPercent : localTop;
+    document.getElementById('resultRankTitle').textContent = rankedUp
+      ? `🎊 ランクアップ！ランク${newRankInfo.current.code}（${newRankInfo.current.name}）に昇格！`
+      : `現在のランク：ランク${newRankInfo.current.code}（${newRankInfo.current.name}）`;
+    document.getElementById('resultTopPercentText').textContent = `あなたは全ユーザーの上位 ${displayTop}% です！（累計 ${state.totalXp.toLocaleString()} XP）`;
+
+    state.currentQuiz = null;
+    saveState();
+    updateUI();
+    checkSavedQuiz();
+    switchView('result');
+
+    // スプレッドシートへ送信して最新の上位%を取得・反映
+    const serverTop = await sendAnalyticsToSheet({
+      userId: state.userId,
       eventType: '学習完了',
       grade: state.profile.grade,
       major: state.profile.major,
@@ -1181,14 +1587,14 @@ ${material}
       categoryTag: detectCategoryTag(qState.subjectTitle),
       subjectTitle: qState.subjectTitle,
       modeLabel: qState.modeLabel,
-      scoreRate: `${rate}%`
+      scoreRate: `${rate}%`,
+      totalXp: state.totalXp,
+      rank: newRankInfo.current.code
     });
 
-    state.currentQuiz = null;
-    saveState();
-    updateUI();
-    checkSavedQuiz();
-    switchView('result');
+    if (serverTop !== null) {
+      document.getElementById('resultTopPercentText').textContent = `あなたは全ユーザーの上位 ${serverTop}% です！（累計 ${state.totalXp.toLocaleString()} XP）`;
+    }
   }
 
   function selectSurvey(category, value, btnEl) {
